@@ -1,0 +1,183 @@
+openapi: 3.0.3
+info:
+  title: Doebrich-Stiftung API
+  version: 0.1.0
+paths:
+  /api/users:
+    post:
+      description: Requires users.create. No roles are assigned.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, email]
+              properties:
+                username: {type: string, pattern: '^[a-zA-Z0-9._-]{1,255}$'}
+                email: {type: string, format: email, maxLength: 255}
+      responses:
+        '201': {$ref: '#/components/responses/Initial'}
+        '400': {description: Invalid input}
+        '401': {description: Login required}
+        '403': {description: Forbidden}
+        '409': {description: Duplicate username or email}
+  /api/users/me/password:
+    patch:
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [current_password, new_password]
+              properties:
+                current_password: {type: string, minLength: 1, maxLength: 1024, writeOnly: true}
+                new_password: {type: string, minLength: 1, maxLength: 1024, writeOnly: true, description: Must satisfy the current password_policy from /api/auth/me}
+      responses:
+        '204': {description: Password changed and all sessions revoked}
+        '400': {description: Invalid or unchanged password}
+        '401': {description: Login required}
+        '403': {description: Invalid current password}
+        '429': {description: Too many attempts}
+  /api/users/{id}/reset-password:
+    post:
+      description: Requires users.reset_password. Issues a new temporary password.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer, minimum: 1, maximum: 2147483647}
+      responses:
+        '200': {$ref: '#/components/responses/Initial'}
+        '400': {description: Invalid request}
+        '401': {description: Login required}
+        '403': {description: Forbidden}
+        '404': {description: Unknown user}
+  /api/auth/csrf:
+    get:
+      responses:
+        '200':
+          description: CSRF token for this browser session
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [csrf_token]
+                properties:
+                  csrf_token: {type: string}
+  /api/auth/login:
+    post:
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, password]
+              properties:
+                username: {type: string, minLength: 1, maxLength: 255}
+                password: {type: string, minLength: 1, maxLength: 1024, writeOnly: true}
+      responses:
+        '200':
+          description: Authenticated user and rotated CSRF token
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user, csrf_token]
+                properties:
+                  user: {$ref: '#/components/schemas/User'}
+                  csrf_token: {type: string}
+        '400': {description: Invalid request or CSRF token}
+        '401': {description: Invalid credentials}
+        '429': {description: Too many attempts}
+  /api/auth/me:
+    get:
+      responses:
+        '200':
+          description: Current user
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        '401': {description: Authentication required}
+  /api/auth/logout:
+    post:
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204': {description: Session revoked}
+        '400': {description: Invalid CSRF token}
+        '401': {description: Authentication required}
+  /api/health:
+    get:
+      responses:
+        "200":
+          description: Backend erreichbar
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    enum: [ok]
+components:
+  responses:
+    Initial:
+      description: Temporary password returned only once with its configured lifetime
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Account'
+              - type: object
+                required: [email, active, initial_password, initial_password_ttl_hours]
+                properties:
+                  email: {type: string}
+                  active: {type: boolean}
+                  initial_password: {type: string, readOnly: true}
+                  initial_password_ttl_hours: {type: integer, minimum: 1, readOnly: true}
+  parameters:
+    Csrf:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      schema: {type: string}
+  schemas:
+    Account:
+      type: object
+      required: [id, username, roles, must_change_password]
+      properties:
+        id: {type: integer}
+        username: {type: string, nullable: true}
+        roles: {type: array, items: {type: string}}
+        must_change_password: {type: boolean}
+    User:
+      allOf:
+        - $ref: '#/components/schemas/Account'
+        - type: object
+          required: [permissions, password_policy]
+          properties:
+            password_policy:
+              type: object
+              required: [min_length, max_length, require_uppercase, require_lowercase, require_digit, require_special]
+              properties:
+                min_length: {type: integer}
+                max_length: {type: integer}
+                require_uppercase: {type: boolean}
+                require_lowercase: {type: boolean}
+                require_digit: {type: boolean}
+                require_special: {type: boolean}
+            permissions: {type: array, items: {type: string}}

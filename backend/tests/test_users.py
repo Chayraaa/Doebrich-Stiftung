@@ -1,0 +1,70 @@
+from datetime import datetime, timedelta, timezone
+
+from app.extensions import db
+from app.models import AuditLog, User
+from .test_auth import admin, login
+
+
+def send(client, path="", data=None, method="POST"):
+    token = client.get("/api/auth/csrf").json["csrf_token"]
+    return client.open("/api/users" + path, method=method, json=data,
+                       headers={"X-CSRF-Token": token})
+
+
+def sign_in(client, password):
+    token = client.get("/api/auth/csrf").json["csrf_token"]
+    return client.post("/api/auth/login", json=dict(username="anna", password=password),
+                       headers={"X-CSRF-Token": token})
+
+
+account = dict(username="anna", email="anna@example.org")
+
+
+def test_lifecycle(admin):
+    admin.application.config["INITIAL_PASSWORD_TTL_HOURS"] = 12
+    assert login(admin).status_code == 200
+    assert send(admin, data={**account, "roles": ["admin"]}).status_code == 400
+    result = send(admin, data=account)
+    assert result.status_code == 201
+    assert result.json["initial_password_ttl_hours"] == 12
+    assert result.cache_control.no_store and result.json["roles"] == []
+    assert send(admin, data=account).status_code == 409
+    password = result.json["initial_password"]
+    client = admin.application.test_client()
+    other = admin.application.test_client()
+    assert sign_in(client, password).json["user"]["must_change_password"]
+    assert sign_in(other, password).status_code == 200
+    assert send(client, data=account).status_code == 403
+    new = "a new long password"
+    def change(old, value):
+        return send(client, "/me/password", dict(current_password=old, new_password=value), "PATCH")
+    assert change("wrong", new).status_code == 403
+    assert change(password, password).status_code == 400
+    assert change(password, "short").status_code == 400
+    assert change(password, new).status_code == 204
+    for browser in (client, other):
+        assert browser.get("/api/auth/me").status_code == 401
+    assert not sign_in(client, new).json["user"]["must_change_password"]
+    assert send(client, data=account).status_code == 403
+    assert send(admin, "/1/reset-password").status_code == 403
+    reset = send(admin, f"/{result.json['id']}/reset-password")
+    assert reset.status_code == 200
+    assert reset.json["initial_password_ttl_hours"] == 12
+    assert reset.cache_control.no_store
+    assert client.get("/api/auth/me").status_code == 401
+    assert sign_in(client, new).status_code == 401
+    assert sign_in(client, reset.json["initial_password"]).status_code == 200
+    with admin.application.app_context():
+        assert list(db.session.scalars(db.select(AuditLog.action).order_by(AuditLog.id))) == [
+            "user.created", "user.password_changed", "user.password_reset"]
+
+
+def test_expired_password(admin):
+    admin.application.config["INITIAL_PASSWORD_TTL_HOURS"] = 1
+    login(admin)
+    result = send(admin, data=account)
+    with admin.application.app_context():
+        user = db.session.get(User, result.json["id"])
+        user.password_changed_at = datetime.now(timezone.utc) - timedelta(hours=2)
+        db.session.commit()
+    assert sign_in(admin.application.test_client(), result.json["initial_password"]).status_code == 401

@@ -1,0 +1,22 @@
+main { width: min(420px, 92vw); margin: 32px auto; }
+header { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; font: 24px Georgia, serif; }
+header span { background: #164b40; color: white; padding: 8px 13px; border-radius: 50% 50% 3px 3px; }
+form { background: white; border: 1px solid #dfe4dc; border-radius: 16px; padding: clamp(24px, 6vw, 40px); box-shadow: 0 12px 40px #173c360b; }
+small { text-transform: uppercase; letter-spacing: .16em; font-weight: 700; font-size: 11px; color: #526b61; }
+h1 { margin: 6px 0 28px; font: 38px Georgia, serif; }
+label { display: block; font-size: 14px; font-weight: 600; margin-top: 18px; }
+input, button { display: block; width: 100%; padding: 12px; border-radius: 7px; font: 16px system-ui; }
+input { margin-top: 6px; border: 1px solid #aebfb7; }
+button { margin-top: 28px; background: #164b40; border: none; color: white; font-weight: 600; cursor: pointer; }
+button:hover { background: #10392f; }
+button:disabled { opacity: .7; cursor: wait; }
+:focus-visible { outline: 3px solid #b58136; outline-offset: 3px; }
+[role=alert] { color: #992d24; font-size: 14px; }
+details { margin-top: 12px; border-radius: 12px; background: white; }
+summary { padding: 18px 24px; cursor: pointer; font-weight: 600; }
+details form { padding: 0 24px 24px; border: 0; box-shadow: none; }
+dialog { color: inherit; width: min(390px, 94vw); border: 0; border-radius: 14px; padding: 24px; }
+dialog::backdrop { background: #102b28aa; }
+dialog input { font: 16px monospace; }
+dialog button + button { margin-top: 10px; background: #e4eee9; color: inherit; }
+p { overflow-wrap: anywhere; }

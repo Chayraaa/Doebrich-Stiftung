@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest>=8
+openapi-spec-validator>=0.7
+moto[s3]>=5,<6
