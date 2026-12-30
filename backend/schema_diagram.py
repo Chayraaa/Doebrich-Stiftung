@@ -21,7 +21,8 @@ def diagram():
         lines.append(f"    {table.name} {{")
         unique = {tuple(c.columns.keys()) for c in table.constraints
                   if isinstance(c, UniqueConstraint)}
-        unique.update(tuple(i.columns.keys()) for i in table.indexes if i.unique)
+        unique.update(tuple(i.columns.keys()) for i in table.indexes
+                      if i.unique and i.dialect_options["postgresql"]["where"] is None)
         for column in sorted(table.columns, key=lambda c: not c.primary_key):
             datatype = column.type.compile(dialect=postgres).lower().replace(" ", "_")
             keys = []

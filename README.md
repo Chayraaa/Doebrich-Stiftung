@@ -237,6 +237,14 @@ erDiagram
         varchar(64) action
         timestamp_with_time_zone created_at
     }
+    language {
+        varchar(35) code PK
+        varchar(100) name
+        varchar(100) native_name
+        boolean active
+        boolean is_default
+        integer sort_order
+    }
     login_rate_limits {
         varchar(64) key_hash PK
         varchar(16) scope
@@ -255,6 +263,30 @@ erDiagram
         text alt_text "nullable"
         text copyright "nullable"
         timestamp_with_time_zone created_at
+    }
+    publication {
+        integer id PK
+        integer author_id FK
+        varchar(9) status
+        timestamp_with_time_zone created_at
+        timestamp_with_time_zone updated_at
+        timestamp_with_time_zone published_at "nullable"
+    }
+    publication_revision {
+        integer id PK
+        integer translation_id FK
+        integer author_id FK
+        text title
+        jsonb content
+        timestamp_with_time_zone created_at
+    }
+    publication_translation {
+        integer id PK
+        integer publication_id FK
+        varchar(35) language_code FK
+        text title
+        varchar(255) slug
+        jsonb content
     }
     role {
         integer id PK
@@ -306,6 +338,11 @@ erDiagram
     user ||..o{ audit_logs : "actor_user_id"
     user ||..o{ audit_logs : "target_user_id"
     user ||..o{ media : "uploaded_by"
+    user ||..o{ publication : "author_id"
+    user ||..o{ publication_revision : "author_id"
+    publication_translation ||..o{ publication_revision : "translation_id"
+    language ||..o{ publication_translation : "language_code"
+    publication ||..o{ publication_translation : "publication_id"
     role |o..o{ roles_users : "role_id"
     user |o..o{ roles_users : "user_id"
     user ||..o{ user_sessions : "user_id"
@@ -326,55 +363,29 @@ Der Generator ersetzt nur den markierten Abschnitt. Der Test
 pytest-Lauf. Die Prüfung benötigt keine laufende Datenbank. Den CMS-Entwurf
 bei fachlichen Änderungen separat aktualisieren und umgesetzte Teile abgleichen.
 
+### Redaktion, Übersetzungen und Versionen
+
+Die drei Tabellen des Redaktionskerns sind implementiert. Eine Veröffentlichung
+startet als `draft`. Weitere Statuswerte sind `published` und `archived`.
+Je Veröffentlichung ist jeder Sprachcode einmal zulässig. `language_code`
+verweist auf `language.code` (z. B. `de` oder `pt-BR`). Die Migration legt
+Deutsch (Standard), Spanisch und Englisch in dieser Reihenfolge an.
+Ein partieller Unique Index erlaubt höchstens eine Standardsprache.
+Diese muss aktiv sein. Die Deaktivierung anderer Sprachen erhält alle
+Übersetzungen. Der Slug darf sich
+wiederholen, da die geplante URL auch die ID der Veröffentlichung enthält.
+
+PostgreSQL speichert den Editorinhalt als JSONB. Jede Revision hält Titel,
+Inhalt, Autor und Zeitpunkt einer Sprachversion fest. Beim Löschen einer
+Veröffentlichung werden ihre Übersetzungen samt Revisionen mitgelöscht.
+Automatische Revisionen und die Auswahl der öffentlich sichtbaren Fassung
+gehören zum späteren Veröffentlichungsprozess.
+
 ## Geplantes CMS
 
 Diese Entwürfe folgen dem [Referenzchat](https://chatgpt.com/share/6b34a39c-b068-83eb-aaeb-3e0d1d5a486e).
 Sie sind noch keine Migrationen. Wiederholte Tabellen zeigen jeweils nur die
 für den Ausschnitt benötigten Felder. `user` ist das bestehende Benutzerkonto.
-
-### Redaktion, Übersetzungen und Versionen
-
-Eine Veröffentlichung bündelt Autor, Status und Zeitangaben. Titel, URL-Slug
-und Tiptap-Inhalt gehören zur Sprachversion. Jede Sprachversion hat eine
-eigene Historie. JSONB bleibt die Quelle für den Editor. Ein zusätzlicher
-HTML-Cache ist eine offene Option.
-
-```mermaid
-erDiagram
-    user {
-        int id PK
-        string first_name
-        string last_name
-    }
-    Publication {
-        int id PK
-        int author_id FK
-        enum status
-        datetime created_at
-        datetime updated_at
-        datetime published_at
-    }
-    PublicationTranslation {
-        int id PK
-        int publication_id FK
-        string language
-        string title
-        string slug
-        jsonb content
-    }
-    PublicationRevision {
-        int id PK
-        int translation_id FK
-        int author_id FK
-        string title
-        jsonb content
-        datetime created_at
-    }
-    user ||..o{ Publication : erstellt
-    user ||..o{ PublicationRevision : bearbeitet
-    Publication ||..o{ PublicationTranslation : hat
-    PublicationTranslation ||..o{ PublicationRevision : versioniert
-```
 
 ### Veröffentlichungsarten
 
