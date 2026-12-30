@@ -472,3 +472,62 @@ details[open] > summary::before {
 .choice-menu[data-side='top'] {
   --shift: 9px;
 }
+
+.reference-options {
+  position: absolute;
+  inset: calc(100% + 5px) 0 auto;
+  max-height: min(230px, 35dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  z-index: 5;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  padding: 5px;
+}
+.reference-options [aria-selected='true'] {
+  background: var(--wash);
+  color: var(--accent);
+}
+.language-row {
+  display: flex;
+  align-items: center;
+  border-radius: 12px;
+  background: var(--bg);
+}
+.language-row .entry {
+  min-width: 0;
+  flex: 1;
+}
+.language-row .grip {
+  cursor: grab;
+  touch-action: none;
+  color: var(--muted);
+}
+.language-row .grip:active {
+  cursor: grabbing;
+}
+.language-row.dragging {
+  position: relative;
+  z-index: 2;
+  box-shadow: var(--shadow);
+  background: var(--wash);
+}
+
+.choice-menu.searchable-menu {
+  display: flex;
+  flex-direction: column;
+  width: max(260px, var(--radix-popover-trigger-width));
+  min-width: 0;
+  max-height: min(380px, var(--radix-popover-content-available-height));
+  transform-origin: var(--radix-popover-content-transform-origin);
+}
+.searchable-menu .choice-item svg {
+  margin: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .searchable-menu[data-state='closed'] {
+    animation: choice-in 0.14s ease-in reverse;
+  }
+}

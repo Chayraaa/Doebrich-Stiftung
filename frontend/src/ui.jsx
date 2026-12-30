@@ -103,9 +103,9 @@ export function Field({ label, ...props }) {
     </Label>
   )
 }
-export function Submit({ busy, children }) {
+export function Submit({ busy, children, disabled = false }) {
   return (
-    <Button size="lg" disabled={busy}>
+    <Button size="lg" disabled={busy || disabled}>
       {busy ? t('Bitte warten …', 'Please wait …') : children || t('Speichern', 'Save')}
     </Button>
   )

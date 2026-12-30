@@ -1,9 +1,12 @@
+import { MediaPicker } from './MediaPicker'
+import { useFileDrop, uploadBatch } from './mediaUpload'
 import { Select } from '@/components/ui/select'
 import { startTransition } from 'react'
 import { AnimatePresence } from 'motion/react'
 import { useAsk } from './dialogs'
 import { useEffect, useState } from 'react'
-import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
+import MediaNode from './MediaNode'
+import { ReactNodeViewRenderer, EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import { Node } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import Highlight from '@tiptap/extension-highlight'
@@ -30,13 +33,25 @@ import {
   Table,
   Paperclip,
   Minus,
-  Upload,
 } from 'lucide-react'
-import { api, can, language, t, useData, useTask } from './core'
-import { Dialog, ErrorText, Load } from './ui'
+import { can, language, t } from './core'
+import { ErrorText } from './ui'
+function mediaAttributes(display) {
+  return {
+    mediaId: { default: null },
+    mimeType: { default: null },
+    name: { default: null },
+    display: { default: display },
+    widthPercent: { default: 100 },
+    readerHeight: { default: 500 },
+  }
+}
 const picture = Image.extend({
   addAttributes() {
-    return { mediaId: { default: null }, alt: { default: '' }, title: { default: null } }
+    return { ...mediaAttributes('embed'), alt: { default: '' }, title: { default: null } }
+  },
+  addNodeView() {
+    return ReactNodeViewRenderer(MediaNode)
   },
   parseHTML() {
     return []
@@ -52,14 +67,13 @@ const file = Node.create({
   atom: true,
   draggable: true,
   addAttributes() {
-    return { mediaId: { default: null }, name: { default: null } }
+    return mediaAttributes('preview')
+  },
+  addNodeView() {
+    return ReactNodeViewRenderer(MediaNode)
   },
   renderHTML({ node }) {
-    return [
-      'a',
-      { href: '/media/' + Number(node.attrs.mediaId) + '/download', class: 'attachment' },
-      '↳ ' + (node.attrs.name || 'PDF'),
-    ]
+    return ['span', { class: 'attachment' }, '↳ ' + (node.attrs.name || 'PDF')]
   },
 })
 const extensions = [
@@ -76,67 +90,30 @@ const extensions = [
   CharacterCount,
   Placeholder.configure({ placeholder: () => t('Text schreiben …', 'Start writing …') }),
 ]
-export function MediaPicker({ user, close, pick, images = false }) {
-  const [offset, set] = useState(0),
-    { busy, run, error } = useTask()
-  const source = useData('media?limit=18&offset=' + offset)
-  const items = source.data?.items.filter((m) => !images || m.mime_type.startsWith('image/'))
+async function insertMedia(editor, items, ask, pos) {
+  const nodes = []
+  for (const item of items) {
+    const image = item.mime_type.startsWith('image/')
+    const attrs = { mediaId: item.id, name: item.original_filename, mimeType: item.mime_type }
+    if (item.mime_type === 'video/mp4') attrs.display = 'embed'
+    if (image) {
+      attrs.alt = await ask(t('Alternativtext', 'Alternative text'), {
+        title: t('Bild einfügen', 'Insert image'),
+        input: item.alt_text || '',
+      })
+      if (attrs.alt === null) continue
+    }
+    nodes.push({ type: image ? 'image' : 'file', attrs })
+  }
+  if (!nodes.length || editor.isDestroyed) return false
+  const chain = editor.chain().focus()
   return (
-    <Dialog title={t('Medien auswählen', 'Choose media')} close={close}>
-      {can(user, 'media.create') && (
-        <label className="upload">
-          <Upload />
-          {t('Hochladen', 'Upload')}
-          <input
-            disabled={busy}
-            type="file"
-            accept={'.png,.jpg,.jpeg,.webp' + (images ? '' : ',.pdf')}
-            onChange={(e) => {
-              const f = e.target.files[0]
-              if (!f) return
-              const data = new FormData()
-              data.append('file', f)
-              run(async () => {
-                const uploaded = await api('media', 'POST', data)
-                source.refresh()
-                await pick(uploaded)
-              })
-            }}
-          />
-        </label>
-      )}
-      <ErrorText error={error} />
-      <Load source={source}>
-        <div className="gallery">
-          {items?.map((m) => (
-            <button type="button" disabled={busy} key={m.id} onClick={() => pick(m)}>
-              {m.mime_type.startsWith('image/') ? (
-                <img src={m.urls.preview} alt={m.alt_text || ''} />
-              ) : (
-                <Paperclip />
-              )}
-              <small>{m.original_filename}</small>
-            </button>
-          ))}
-        </div>
-        {!items?.length && (
-          <p>{t('Keine passenden Dateien auf dieser Seite.', 'No matching files on this page.')}</p>
-        )}
-        <div className="row">
-          <button disabled={!offset} onClick={() => startTransition(() => set(offset - 18))}>
-            {t('Zurück', 'Previous')}
-          </button>
-          <button
-            disabled={source.data?.items.length !== 18}
-            onClick={() => startTransition(() => set(offset + 18))}
-          >
-            {t('Weiter', 'Next')}
-          </button>
-        </div>
-      </Load>
-    </Dialog>
-  )
+    pos == null
+      ? chain.insertContent(nodes)
+      : chain.insertContentAt(Math.min(pos, editor.state.doc.content.size), nodes)
+  ).run()
 }
+
 function Tools({ editor, user }) {
   const [media, show] = useState(false)
   const state = useEditorState({
@@ -232,24 +209,8 @@ function Tools({ editor, user }) {
           <MediaPicker
             user={user}
             close={() => show(false)}
-            pick={async (m) => {
-              const isImage = m.mime_type.startsWith('image/')
-              const alt = isImage
-                ? await ask(t('Alternativtext', 'Alternative text'), {
-                    title: t('Bild einfügen', 'Insert image'),
-                    input: m.alt_text || '',
-                  })
-                : null
-              if (isImage && alt === null) return
-              editor
-                .chain()
-                .focus()
-                .insertContent({
-                  type: isImage ? 'image' : 'file',
-                  attrs: { mediaId: m.id, alt, name: m.original_filename },
-                })
-                .run()
-              show(false)
+            pick={async (m, items = [m]) => {
+              if (await insertMedia(editor, items, ask)) show(false)
             }}
           />
         )}
@@ -275,9 +236,35 @@ export default function RichText({ user, content, change, editable = false }) {
     if (editor && !editor.isDestroyed && editor.isEmpty)
       editor.view.dispatch(editor.state.tr.setMeta('addToHistory', false))
   }, [editor, locale])
+  const ask = useAsk()
+  const drop = useFileDrop(
+    editable && can(user, 'media.create') && can(user, 'media.read'),
+    async (files, event) => {
+      const pos =
+        editor.view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ??
+        editor.state.selection.from
+      const items = await uploadBatch(files)
+      if (!editor.isDestroyed) await insertMedia(editor, items, ask, pos)
+    },
+  )
+  useEffect(() => {
+    if (!editor || !editable) return
+    // Keep an accidental drop beside the text from navigating away from a draft.
+    function preventNavigation(event) {
+      if (event.dataTransfer?.types.includes('Files')) event.preventDefault()
+    }
+    window.addEventListener('dragover', preventNavigation)
+    window.addEventListener('drop', preventNavigation)
+    return () => {
+      window.removeEventListener('dragover', preventNavigation)
+      window.removeEventListener('drop', preventNavigation)
+    }
+  }, [editor, editable])
   if (!editor) return null
   return (
-    <section className="rich">
+    <section className="rich" {...drop.props}>
+      <ErrorText error={drop.error} />
+      {drop.busy && <small role="status">{t('Dateien werden eingefügt …', 'Inserting files…')}</small>}
       {editable && <Tools editor={editor} user={user} />}
       <EditorContent editor={editor} />
       {editable && (

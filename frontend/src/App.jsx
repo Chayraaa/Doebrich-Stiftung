@@ -3,11 +3,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom'
 import EditorRoute from './EditorRoute'
 import { useAsk } from './dialogs'
-import { language, setLanguage } from './core'
+import { LocaleContext, language, setLanguage } from './core'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Button } from '@/components/ui/button'
 import { useEffect, useState, useCallback } from 'react'
 import {
+  Globe,
+  Languages,
   Files,
   Newspaper,
   MapPin,
@@ -31,8 +33,10 @@ import { api, can, form, groups, name, t, types, useTask } from './core'
 import { ErrorText, Field, Submit } from './ui'
 import { Account, UsersPage } from './People'
 import Roles from './Roles'
+import { lazy } from 'react'
 import Audit from './Audit'
 import Publications from './Publications'
+const Reference = lazy(() => import('./Reference'))
 const icons = {
   all: Files,
   news: Newspaper,
@@ -46,6 +50,10 @@ const icons = {
   scholarship_profile: GraduationCap,
   users: Users,
   roles: ShieldCheck,
+  churches: Church,
+  scholarship_recipients: GraduationCap,
+  countries: Globe,
+  languages: Languages,
   audit: History,
 }
 function Brand() {
@@ -82,7 +90,7 @@ export default function App() {
           ? 'all'
           : parts[1] === 'new'
             ? parts[2]
-            : parts[1]
+            : parts[1]?.replaceAll('-', '_')
   const [user, set] = useState(),
     [message, notify] = useState(''),
     [open, toggle] = useState(false)
@@ -206,6 +214,9 @@ export default function App() {
     )
   const allowed = (p) => can(user, p)
   const editorial = Object.keys(types).filter((k) => allowed(k + '.read') || allowed(k + '.create'))
+  const reference = ['churches', 'scholarship_recipients', 'countries', 'languages'].filter((k) =>
+    allowed(k + '.read'),
+  )
   const manage = [
     ...(user.can_list_users || allowed('users.create') ? ['users'] : []),
     ...(allowed('roles.read') ? ['roles'] : []),
@@ -214,7 +225,13 @@ export default function App() {
   const current = user.must_change_password || (!editorial.length && page === 'all') ? 'account' : page
   function navigate(k) {
     clear()
-    go(k === 'all' ? '/content' : Object.hasOwn(types, k) ? '/content/' + k : '/' + k)
+    go(
+      k === 'all'
+        ? '/content'
+        : Object.hasOwn(types, k)
+          ? '/content/' + k
+          : '/' + k.replaceAll('_', '-'),
+    )
     toggle(false)
     window.scrollTo(0, 0)
   }
@@ -263,6 +280,7 @@ export default function App() {
         {!user.must_change_password && (
           <div className="navigation">
             {nav(t('Inhalte', 'Content'), editorial.length ? ['all', ...editorial] : [])}
+            {nav(t('Stammdaten', 'Reference data'), reference)}
             {nav(t('Verwaltung', 'Administration'), manage)}
           </div>
         )}
@@ -304,52 +322,61 @@ export default function App() {
         </div>
       </aside>
       <Suspense fallback={null}>
-        <QueryClientProvider client={client}>
-          <main className="area" key={scope}>
-            <ClearPreviousPage client={client} />
-            <ErrorText error={error} />
-            <Routes location={displayed}>
-              <Route path="/account" element={<Account user={user} out={out} />} />
-              {!user.must_change_password && (
-                <>
-                  {manage.includes('users') && (
-                    <Route path="/users" element={<UsersPage user={user} />} />
-                  )}
-                  {manage.includes('roles') && (
-                    <Route path="/roles/:roleId?" element={<Roles user={user} />} />
-                  )}
-                  {manage.includes('audit') && <Route path="/audit" element={<Audit />} />}
-                  {editorial.length > 0 && (
-                    <>
+        <LocaleContext.Provider value={locale}>
+          <QueryClientProvider client={client}>
+            <main className="area" key={scope}>
+              <ClearPreviousPage client={client} />
+              <ErrorText error={error} />
+              <Routes location={displayed}>
+                <Route path="/account" element={<Account user={user} out={out} />} />
+                {!user.must_change_password && (
+                  <>
+                    {reference.map((kind) => (
                       <Route
-                        path="/content"
-                        element={<Publications user={user} kind="" title={labels.all} />}
+                        key={kind}
+                        path={'/' + kind.replaceAll('_', '-')}
+                        element={<Reference key={kind} kind={kind} user={user} />}
                       />
-                      {editorial.map((k) => (
+                    ))}
+                    {manage.includes('users') && (
+                      <Route path="/users" element={<UsersPage user={user} />} />
+                    )}
+                    {manage.includes('roles') && (
+                      <Route path="/roles/:roleId?" element={<Roles user={user} />} />
+                    )}
+                    {manage.includes('audit') && <Route path="/audit" element={<Audit />} />}
+                    {editorial.length > 0 && (
+                      <>
                         <Route
-                          key={k}
-                          path={'/content/' + k}
-                          element={<Publications user={user} kind={k} title={labels[k]} />}
+                          path="/content"
+                          element={<Publications user={user} kind="" title={labels.all} />}
                         />
-                      ))}
-                      <Route path="/new/:kind/:code" element={<EditorRoute user={user} />} />
-                      <Route path="/editor/:id/:code" element={<EditorRoute user={user} />} />
-                    </>
-                  )}
-                </>
-              )}
-              <Route
-                path="*"
-                element={
-                  <Navigate
-                    to={!user.must_change_password && editorial.length ? '/content' : '/account'}
-                    replace
-                  />
-                }
-              />
-            </Routes>
-          </main>
-        </QueryClientProvider>
+                        {editorial.map((k) => (
+                          <Route
+                            key={k}
+                            path={'/content/' + k}
+                            element={<Publications user={user} kind={k} title={labels[k]} />}
+                          />
+                        ))}
+                        <Route path="/new/:kind/:code" element={<EditorRoute user={user} />} />
+                        <Route path="/editor/:id/:code" element={<EditorRoute user={user} />} />
+                      </>
+                    )}
+                  </>
+                )}
+                <Route
+                  path="*"
+                  element={
+                    <Navigate
+                      to={!user.must_change_password && editorial.length ? '/content' : '/account'}
+                      replace
+                    />
+                  }
+                />
+              </Routes>
+            </main>
+          </QueryClientProvider>
+        </LocaleContext.Provider>
       </Suspense>
     </div>
   )

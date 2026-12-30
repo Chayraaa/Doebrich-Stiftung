@@ -4,6 +4,19 @@ import { actions, date, groups, t, useData } from './core'
 import { Load, Pager, SearchBox } from './ui'
 export default function Audit() {
   const events = {
+    'church.created': t('Kirche angelegt', 'Church created'),
+    'church.updated': t('Kirche geändert', 'Church updated'),
+    'church.deleted': t('Kirche gelöscht', 'Church deleted'),
+    'recipient.created': t('Stipendiat angelegt', 'Scholarship recipient created'),
+    'recipient.updated': t('Stipendiat geändert', 'Scholarship recipient updated'),
+    'recipient.deleted': t('Stipendiat gelöscht', 'Scholarship recipient deleted'),
+    'country.created': t('Land angelegt', 'Country created'),
+    'country.updated': t('Land geändert', 'Country updated'),
+    'country.deleted': t('Land gelöscht', 'Country deleted'),
+    'language.reordered': t('Sprachreihenfolge geändert', 'Languages reordered'),
+    'language.created': t('Sprache angelegt', 'Language created'),
+    'language.updated': t('Sprache geändert', 'Language updated'),
+    'language.deleted': t('Sprache gelöscht', 'Language deleted'),
     'user.created': t('Konto angelegt', 'Account created'),
     'user.password_reset': t('Passwort zurückgesetzt', 'Password reset'),
     'user.password_changed': t('Passwort geändert', 'Password changed'),
@@ -92,6 +105,8 @@ export default function Audit() {
             <div key={row.id} className="entry">
               <div>
                 <strong>{events[event] || event}</strong>
+                {(event.startsWith('country.') || event.startsWith('language.')) && role && ' · ' + role}
+                {row.record_name && ' · ' + row.record_name}
                 {role && row.role_name && ' · ' + row.role_name}
                 {p && ' · ' + (groups[group] || group) + ' / ' + (actions[action] || action)}
                 <small>

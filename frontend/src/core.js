@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { useDeferredValue } from 'react'
+import { createContext, useDeferredValue } from 'react'
 import { useEffect, useState, useRef } from 'react'
 export let language =
   localStorage.getItem('language') === 'en'
@@ -9,6 +9,7 @@ export let language =
       : navigator.language.toLowerCase().startsWith('de')
         ? 'de'
         : 'en'
+export const LocaleContext = createContext(language)
 export const t = (g, e) => (language === 'de' ? g : e)
 export let types, groups, actions, statuses, failed
 export function setLanguage(next) {
@@ -32,6 +33,10 @@ function updateLabels() {
   }
   groups = {
     ...types,
+    churches: t('Kirchen', 'Churches'),
+    scholarship_recipients: t('Stipendiaten', 'Scholarship recipients'),
+    countries: t('Länder', 'Countries'),
+    languages: t('Sprachen', 'Languages'),
     roles: t('Rollen', 'Roles'),
     users: t('Benutzer', 'Users'),
     media: t('Medien', 'Media'),
@@ -87,6 +92,23 @@ export async function api(path, method = 'GET', data) {
       429: t('Zu viele Versuche. Bitte später erneut versuchen.', 'Too many attempts. Try again later.'),
     }
     const messages = {
+      invalid_scholarship_period: t(
+        'Das Förderende darf nicht vor dem Förderbeginn liegen.',
+        'The end date must not precede the start date.',
+      ),
+      order_changed: t(
+        'Die Sprachliste hat sich geändert. Bitte erneut sortieren.',
+        'The language list changed. Please reorder it again.',
+      ),
+      default_language: t(
+        'Bitte zuerst eine andere aktive Standardsprache festlegen.',
+        'Choose a different active default language first.',
+      ),
+      record_in_use: t(
+        'Dieser Eintrag wird noch verwendet und kann nicht gelöscht werden.',
+        'This record is still in use and cannot be deleted.',
+      ),
+      duplicate_code: t('Dieser Code ist bereits vergeben.', 'This code is already in use.'),
       version_conflict: t(
         'Inzwischen geändert. Bitte vor dem Neuladen den eigenen Text sichern.',
         'Changed elsewhere. Copy your text before reloading.',

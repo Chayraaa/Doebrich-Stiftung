@@ -89,8 +89,11 @@ input.title {
 .tiptap th {
   background: var(--wash);
 }
-.tiptap .ProseMirror-selectednode {
-  outline: 2px solid var(--accent);
+.tiptap .ProseMirror-selectednode:has(.media-node) {
+  outline: none;
+}
+.tiptap .ProseMirror-selectednode .media-node > .media-controls {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 .tiptap p.is-editor-empty:first-child:before {
   content: attr(data-placeholder);
@@ -180,4 +183,147 @@ dialog:has(.rich) {
 }
 .tiptap hr {
   margin-block: 1rem;
+}
+
+.media-drop {
+  display: grid;
+  gap: 14px;
+}
+[data-file-over='true'] {
+  outline: 2px dashed var(--accent);
+  outline-offset: -3px;
+  background: var(--wash);
+  border-radius: 12px;
+}
+.media-node {
+  max-width: 100%;
+  margin-block: 14px;
+  white-space: normal;
+}
+.media-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  line-height: 1.4;
+  padding: 5px;
+  border-radius: 12px;
+  background: var(--side);
+}
+.media-controls button,
+.resize-media,
+.move-media {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  min-width: 32px;
+  padding: 5px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+}
+.media-controls button[aria-pressed='true'],
+.media-controls button:hover {
+  color: var(--accent);
+  background: var(--wash);
+}
+.media-controls svg,
+.resize-media svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+.media-controls .media-name {
+  justify-content: flex-start;
+  flex: 1 1 105px;
+  color: var(--accent);
+  min-width: 0;
+}
+.media-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.move-media {
+  cursor: grab;
+}
+.move-media svg {
+  pointer-events: none;
+}
+.media-frame {
+  position: relative;
+  margin-top: 8px;
+  max-width: 100%;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.media-frame img {
+  width: 100%;
+  height: auto;
+}
+.media-frame .resize-media {
+  position: absolute;
+  bottom: 2px;
+  right: 2px;
+  background: var(--bg);
+  color: var(--accent);
+  box-shadow: 0 1px 5px #0003;
+  cursor: nwse-resize;
+  touch-action: none;
+  font-size: 12px;
+}
+.pdf-reader {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--side);
+  overflow: hidden;
+  border-radius: 10px;
+}
+.pdf-reader .media-controls {
+  justify-content: center;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+.pdf-scroll {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+  min-height: 0;
+}
+.pdf-scroll canvas {
+  display: block;
+  max-width: none;
+  margin: auto;
+  box-shadow: 0 1px 5px #0002;
+}
+dialog:has(.media-preview) {
+  width: min(920px, 94vw);
+}
+.media-preview img {
+  max-width: 100%;
+  max-height: 65dvh;
+  object-fit: contain;
+  margin: auto;
+}
+.media-preview + a {
+  color: var(--accent);
+  justify-content: center;
+}
+
+.media-node {
+  container-type: inline-size;
+}
+.media-mode {
+  font-size: 13px;
+}
+@container (max-width:460px) {
+  .media-mode {
+    display: none;
+  }
 }

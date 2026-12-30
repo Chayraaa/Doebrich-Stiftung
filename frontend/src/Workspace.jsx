@@ -1,3 +1,4 @@
+import { SearchSelect } from '@/components/ui/search-select'
 import { Select } from '@/components/ui/select'
 import { useQueryClient } from '@tanstack/react-query'
 import { startTransition } from 'react'
@@ -9,7 +10,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, History, MoreHorizontal, ImagePlus } from 'lucide-react'
 import { api, actions, can, date, statuses, t, types, useData, useTask } from './core'
 import { Dialog, ErrorText, Field, Load, Visibility } from './ui'
-import RichText, { MediaPicker } from './RichText'
+import RichText from './RichText'
+import { MediaPicker } from './MediaPicker'
+import { useFileDrop, uploadCover } from './mediaUpload'
 const fields = {
   news: ['thumbnail_id', 'country_ids'],
   foundation_news: ['thumbnail_id'],
@@ -43,15 +46,21 @@ function Details({ user, type, value, set, options }) {
     recipient_id: t('Geförderte Person', 'Scholarship recipient'),
   }
   const [picker, show] = useState(false)
+  const drop = useFileDrop(can(user, 'media.create'), async (files) => {
+    const media = await uploadCover(files)
+    set({ thumbnail_id: media.id })
+  })
   return (
     <div className="fields">
       {fields[type].map((key) => {
         const v = value[key],
-          update = (x) => set({ ...value, [key]: x }),
+          update = (x) => set({ [key]: x }),
           label = labels[key]
         if (key === 'thumbnail_id')
           return can(user, 'media.read') ? (
-            <div key={key} className="row">
+            <div key={key} className="row cover-drop" {...drop.props}>
+              <ErrorText error={drop.error} />
+              {drop.busy && <small>{t('Wird hochgeladen …', 'Uploading…')}</small>}
               {v && (
                 <>
                   <img className="thumb" src={'/api/media/' + v + '/preview'} alt="" />
@@ -100,11 +109,14 @@ function Details({ user, type, value, set, options }) {
             </details>
           )
         if (['church_id', 'recipient_id'].includes(key)) {
+          const Choice = key === 'recipient_id' ? SearchSelect : Select
           const rows = options[key === 'church_id' ? 'churches' : 'recipients'] || []
           return (
             <label key={key}>
               {label}
-              <Select
+              <Choice
+                searchLabel={t('Person suchen', 'Search recipients')}
+                empty={t('Keine Person gefunden', 'No matching recipients')}
                 label={label}
                 required
                 value={v}
@@ -484,9 +496,9 @@ function Edit({ pub, path, base, code, user, done, mark, dirty, back, options, r
       user={user}
       type={pub.type}
       value={details}
-      set={(next) => {
-        mark(textDirty || JSON.stringify(next) !== JSON.stringify(savedDetails))
-        setDetails(next)
+      set={(patch) => {
+        mark(true)
+        setDetails((current) => ({ ...current, ...patch }))
       }}
       options={options}
     />

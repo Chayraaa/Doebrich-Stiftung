@@ -24,7 +24,7 @@ function animateExit(menu) {
     animation: 'none',
     overflow: 'hidden',
   })
-  document.body.append(ghost)
+  ;(menu.closest('dialog') || document.body).append(ghost)
   ghost.querySelector('[data-radix-select-viewport]').scrollTop = menu.querySelector(
     '[data-radix-select-viewport]',
   ).scrollTop
@@ -49,6 +49,7 @@ export function Select({
   placeholder,
   required = false,
   editor = false,
+  container,
 }) {
   const menu = useRef(null)
   const reset = '__all__'
@@ -67,7 +68,7 @@ export function Select({
           <ChevronDown />
         </S.Icon>
       </S.Trigger>
-      <S.Portal>
+      <S.Portal container={container}>
         <S.Content
           ref={menu}
           position="popper"

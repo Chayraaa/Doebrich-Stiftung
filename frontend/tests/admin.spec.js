@@ -43,6 +43,20 @@ test.beforeEach(async ({ page }) => {
       'roles.read',
       'roles.manage_permissions',
       'audit.read',
+      'churches.read',
+      'churches.create',
+      'churches.update',
+      'churches.delete',
+      'scholarship_recipients.read',
+      'scholarship_recipients.create',
+      'scholarship_recipients.update',
+      'scholarship_recipients.delete',
+      'countries.read',
+      'countries.create',
+      'countries.update',
+      'countries.delete',
+      'languages.read',
+      'languages.update',
       ...types.flatMap((k) => ['read', 'update', 'create', 'publish'].map((a) => k + '.' + a)),
     ],
   }
@@ -343,4 +357,366 @@ test('audit groups animate both ways and respect reduced motion', async ({ page 
   await trigger.click()
   await expect(group.locator('.audit-changes')).toBeVisible()
   expect(await group.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0)
+})
+
+test('country management creates, edits and deletes', async ({ page }) => {
+  let items = []
+  await page.route('**/api/countries**', (route) => {
+    const req = route.request()
+    if (req.method() === 'GET') return route.fulfill({ json: { items } })
+    if (req.method() === 'DELETE') {
+      items = []
+      return route.fulfill({ status: 204 })
+    }
+    items = [{ id: 1, ...req.postDataJSON() }]
+    return route.fulfill({ json: items[0] })
+  })
+  await page.getByRole('button', { name: 'Länder', exact: true }).click()
+  await page.getByText('Land hinzufügen').click()
+  await page.getByRole('combobox', { name: 'Name' }).fill('Guat')
+  await page.getByRole('option', { name: /Guatemala/ }).click()
+  await expect(page.getByLabel(/ISO-Code/)).toHaveValue('GT')
+  await page.getByText('Speichern', { exact: true }).click()
+  await page.getByRole('button', { name: /Guatemala/ }).click()
+  await page.getByRole('combobox', { name: 'Name' }).fill('Chile')
+  await page.getByText('Speichern', { exact: true }).click()
+  await page.getByRole('button', { name: /Chile/ }).click()
+  await page.getByText('Löschen', { exact: true }).click()
+  await page.getByText('Bestätigen', { exact: true }).click()
+  await expect(page.getByText('Noch keine Einträge')).toBeVisible()
+})
+test('language management protects default and updates by stable code', async ({ page }) => {
+  const items = [
+    {
+      name: 'Deutsch',
+      native_name: 'Deutsch',
+      code: 'de',
+      sort_order: 1,
+      active: true,
+      is_default: true,
+    },
+    {
+      name: 'Spanisch',
+      native_name: 'Español',
+      code: 'es',
+      sort_order: 2,
+      active: true,
+      is_default: false,
+    },
+  ]
+  await page.route('**/api/languages?include_inactive=true', (route) =>
+    route.fulfill({ json: { items } }),
+  )
+  await page.route('**/api/languages/es', (route) => route.fulfill({ json: items[1] }))
+  await page.getByRole('button', { name: 'Sprachen', exact: true }).click()
+  await expect(page.getByText('Sprache hinzufügen')).toHaveCount(0)
+  const grip = page.getByRole('button', { name: 'Verschieben · Deutsch' })
+  await page.route('**/api/languages/order', (route) => route.fulfill({ status: 204 }))
+  const order = page.waitForRequest((r) => r.method() === 'PUT')
+  await expect(grip).toBeVisible()
+  await grip.focus()
+  await page.keyboard.press('Space')
+  await expect(page.getByRole('status')).toContainText('area de')
+  await page.evaluate(async () => {
+    await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {})))
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  })
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('status')).toContainText('es')
+  await page.keyboard.press('Space')
+  expect((await order).postDataJSON()).toEqual({ codes: ['es', 'de'] })
+  await expect(grip).toBeEnabled()
+  await page.locator('main .entry').first().click()
+  await expect(page.getByRole('checkbox', { name: 'Aktiv' })).toBeDisabled()
+  await page.keyboard.press('Escape')
+  await page.locator('main .entry').last().click()
+  await expect(page.getByLabel('Sprachcode')).toBeDisabled()
+  await page.getByRole('checkbox', { name: 'Standardsprache' }).click()
+  const result = page.waitForRequest((r) => r.method() === 'PATCH')
+  await page.getByText('Speichern', { exact: true }).click()
+  expect((await result).postDataJSON()).toEqual({
+    name: 'Spanisch',
+    native_name: 'Español',
+    active: true,
+    is_default: true,
+  })
+})
+
+test('suggest language by native name', async ({ page }) => {
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({
+      json: {
+        id: 1,
+        username: 'test',
+        first_name: 'Anna',
+        last_name: 'Beispiel',
+        roles: [],
+        permissions: ['languages.read', 'languages.create'],
+      },
+    }),
+  )
+  await page.goto('/languages')
+  await page.getByText('Sprache hinzufügen').click()
+  const name = page.getByRole('combobox', { name: 'Name' })
+  await name.fill('franc')
+  await page.getByRole('option', { name: /Französisch/ }).click()
+  await expect(page.getByLabel('Sprachcode')).toHaveValue('fr')
+  await expect(page.getByLabel('Eigenbezeichnung')).toHaveValue('Français')
+  const result = page.waitForRequest((r) => r.method() === 'POST')
+  await page.getByText('Speichern', { exact: true }).click()
+  expect((await result).postDataJSON()).toEqual({
+    name: 'Französisch',
+    native_name: 'Français',
+    code: 'fr',
+    active: true,
+  })
+})
+
+test('drag language with a pointer and reload', async ({ page }) => {
+  const rows = ['de', 'es', 'fr'].map((code, index) => ({
+    code,
+    name: code,
+    native_name: code,
+    active: true,
+    sort_order: index + 1,
+  }))
+  let ordered = rows
+  await page.route('**/api/languages?include_inactive=true', (route) =>
+    route.fulfill({ json: { items: ordered } }),
+  )
+  await page.route('**/api/languages/order', (route) => {
+    ordered = route
+      .request()
+      .postDataJSON()
+      .codes.map((code) => rows.find((r) => r.code === code))
+    return route.fulfill({ status: 204 })
+  })
+  await page.goto('/languages')
+  const grips = page.locator('.grip')
+  await grips.first().hover()
+  const end = await grips.last().boundingBox()
+  await page.mouse.down()
+  await page.mouse.move(end.x + 10, end.y + end.height / 2, { steps: 14 })
+  await page.mouse.up()
+  await expect.poll(() => ordered.map((r) => r.code)).toEqual(['es', 'fr', 'de'])
+  await page.reload()
+  await expect(grips.last()).toHaveAccessibleName('Verschieben · de')
+})
+
+function testPdf() {
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Count 2 /Kids [3 0 R 4 0 R] >>',
+    ...Array(2).fill('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Resources << >> >>'),
+  ]
+  let pdf = '%PDF-1.4\n',
+    table = 'xref\n0 5\n0000000000 65535 f \n'
+  objects.forEach((obj, i) => {
+    table += String(pdf.length).padStart(10, '0') + ' 00000 n \n'
+    pdf += i + 1 + ' 0 obj\n' + obj + '\nendobj\n'
+  })
+  return pdf + table + 'trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n' + pdf.length + '\n%%EOF'
+}
+
+test('PDF drop, preview, resize and save without downloading', async ({ page }) => {
+  const downloads = []
+  page.on('download', (d) => downloads.push(d))
+  page.on('request', (req) => {
+    if (req.url().endsWith('/download')) downloads.push(req.url())
+  })
+  await page.route('**/api/media', (route) =>
+    route.fulfill({ json: { id: 42, mime_type: 'application/pdf', original_filename: 'Test.pdf' } }),
+  )
+  await page.route('**/api/media/42/preview', (route) =>
+    route.fulfill({ contentType: 'application/pdf', body: testPdf() }),
+  )
+  const saved = []
+  await page.route('**/api/publications/1/translations/de', (route) => {
+    if (route.request().method() !== 'PATCH') return route.fallback()
+    saved.push(route.request().postDataJSON())
+    return route.fulfill({ json: { version: saved.length + 1 } })
+  })
+  await page.getByText('Besuch in Guatemala').click()
+  const editor = page.locator('.tiptap')
+  await editor.evaluate((el, pdf) => {
+    const dt = new DataTransfer()
+    dt.items.add(new File([pdf], 'Test.pdf', { type: 'application/pdf' }))
+    const rect = el.getBoundingClientRect()
+    el.dispatchEvent(
+      new DragEvent('drop', {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer: dt,
+        clientX: rect.left + 50,
+        clientY: rect.top + 50,
+      }),
+    )
+  }, testPdf())
+  await page.getByText('Test.pdf', { exact: true }).click()
+  await expect(page.locator('dialog canvas')).toBeVisible()
+  await page.getByTitle('Nächste Seite').click()
+  await expect(page.locator('dialog canvas')).toHaveAttribute('aria-label', 'PDF-Seite 2')
+  await page.keyboard.press('Escape')
+  await page.getByTitle('Zum Download', { exact: true }).click()
+  await page.locator('aside').getByTitle('English').click()
+  await expect(editor.locator('.media-mode')).toHaveText('Download')
+  await expect(editor.getByTitle('Open preview')).toBeVisible()
+  await editor.getByTitle('Embedded', { exact: true }).click()
+  await expect(editor.getByTitle('Next page')).toBeVisible()
+  await page.locator('aside').getByTitle('Deutsch').click()
+  await expect(editor.locator('.media-mode')).toHaveText('Eingebettet')
+  await expect(editor.getByTitle('Nächste Seite')).toBeVisible()
+  await expect(editor.locator('canvas')).toBeVisible()
+  const handle = page.getByTitle('Größe ändern', { exact: true })
+  await handle.hover()
+  await page.mouse.down()
+  await page.mouse.move(0, 0, { steps: 5 })
+  await page.mouse.up()
+  await expect
+    .poll(() => saved.at(-1)?.content.content.find((n) => n.type === 'file')?.attrs)
+    .toMatchObject({ mediaId: 42, display: 'embed', widthPercent: 20, readerHeight: 200 })
+  expect(downloads).toEqual([])
+})
+
+test('cover and media dialog accept dropped files', async ({ page }) => {
+  let count = 0
+  await page.route('**/api/media', (route) =>
+    route.fulfill({ json: { id: ++count, mime_type: 'image/png', original_filename: 'Foto.png' } }),
+  )
+  await page.route('**/api/media/*/preview', (route) => route.fulfill({ status: 200, body: '' }))
+  await page.getByText('Besuch in Guatemala').click()
+  const drop = (el) =>
+    el.evaluate((node) => {
+      const dt = new DataTransfer()
+      dt.items.add(new File(['png'], 'Foto.png', { type: 'image/png' }))
+      for (const type of ['dragover', 'drop'])
+        node.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt }))
+    })
+  await drop(page.locator('.cover-drop'))
+  await expect(page.locator('.thumb')).toHaveAttribute('src', '/api/media/1/preview')
+  await page.getByTitle('Medien einfügen').click()
+  await drop(page.locator('.media-drop'))
+  await page.getByRole('button', { name: 'Bestätigen' }).click()
+  await expect(page.locator('.tiptap img')).toHaveAttribute('src', '/api/media/2/preview')
+  expect(count).toBe(2)
+})
+
+for (const recipient of [true, false]) {
+  test(recipient ? 'manage scholarship recipient' : 'manage church', async ({ page }) => {
+    const endpoint = recipient ? 'scholarship-recipients' : 'churches'
+    const title = recipient ? 'Stipendiaten' : 'Kirchen'
+    let items = []
+    await page.route('**/api/countries', (route) =>
+      route.fulfill({ json: { items: [{ id: 7, name: 'Guatemala', iso_code: 'GT' }] } }),
+    )
+    await page.route('**/api/' + endpoint + '**', (route) => {
+      const req = route.request()
+      if (req.method() === 'GET') return route.fulfill({ json: { items } })
+      if (req.method() === 'DELETE') {
+        items = []
+        return route.fulfill({ status: 204 })
+      }
+      items = [{ id: 2, country_name: 'Guatemala', ...items[0], ...req.postDataJSON() }]
+      return route.fulfill({ json: items[0] })
+    })
+    await page.getByRole('button', { name: title, exact: true }).click()
+    await expect(page).toHaveURL(new RegExp('/' + endpoint + '$'))
+    await page.getByText(recipient ? 'Stipendiat hinzufügen' : 'Kirche hinzufügen').click()
+    const save = page.getByRole('button', { name: 'Speichern', exact: true })
+    if (recipient) {
+      await page.getByLabel('Vorname').fill('Ana')
+      await page.getByLabel('Nachname').fill('Luna')
+      await page.getByLabel('Förderbeginn').fill('2026-03-01')
+    } else {
+      await page.getByLabel('Name', { exact: true }).fill('Iglesia')
+      await page.getByLabel('Kürzel').fill('ILAG')
+    }
+    await expect(save).toBeDisabled()
+    await page.getByRole('combobox', { name: 'Land' }).click()
+    await page.getByRole('option', { name: 'Guatemala' }).click()
+    await page.getByRole('button', { name: 'Bild auswählen' }).click()
+    await page.getByText('Photo.png').click()
+    await save.click()
+    const row = page.locator('main .entry')
+    await expect(row).toContainText(recipient ? 'Ana Luna' : 'ILAG')
+    expect(items[0].country_id).toBe(7)
+    expect(items[0][recipient ? 'profile_picture_id' : 'logo_id']).toBe(13)
+    await row.click()
+    await page.getByText('Entfernen', { exact: true }).click()
+    await save.click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    expect(items[0][recipient ? 'profile_picture_id' : 'logo_id']).toBe(null)
+    await row.click()
+    await page.getByRole('button', { name: 'Löschen' }).click()
+    await page.getByRole('button', { name: 'Bestätigen' }).click()
+    await expect(row).toHaveCount(0)
+  })
+}
+
+test('former recipient without surname keeps year precision', async ({ page }) => {
+  const row = {
+    id: 1,
+    first_name: 'Ana Rosa',
+    last_name: null,
+    country_id: 7,
+    country_name: 'Guatemala',
+    is_former: true,
+    scholarship_start_year: 2017,
+    scholarship_end_year: null,
+    scholarship_start: null,
+    scholarship_end: null,
+  }
+  await page.route('**/api/countries', (route) =>
+    route.fulfill({ json: { items: [{ id: 7, name: 'Guatemala' }] } }),
+  )
+  await page.route('**/api/scholarship-recipients', (route) => route.fulfill({ json: { items: [row] } }))
+  await page.route('**/api/scholarship-recipients/1', (route) => route.fulfill({ json: row }))
+  await page.goto('/scholarship-recipients')
+  await page.getByRole('button', { name: 'Aktuell', exact: true }).click()
+  await expect(page.locator('main .entry')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Ehemalige', exact: true }).click()
+  await page.getByText('Ana Rosa', { exact: true }).click()
+  await expect(page.getByLabel('Förderbeginn')).toHaveValue('2017')
+  const save = page.waitForRequest((r) => r.method() === 'PATCH')
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click()
+  expect((await save).postDataJSON()).toMatchObject({
+    last_name: null,
+    scholarship_start_year: 2017,
+    scholarship_start: null,
+    scholarship_end: null,
+    is_former: true,
+  })
+})
+
+test('search recipients by partial names without accents', async ({ page }) => {
+  await page.route('**/api/editor-options', (route) =>
+    route.fulfill({
+      json: {
+        recipients: [
+          { id: 1, name: 'Ana María' },
+          { id: 2, name: 'José Luis' },
+          { id: 3, name: 'José Manuel' },
+        ],
+      },
+    }),
+  )
+  await page.goto('/new/scholarship_profile/de')
+  const trigger = page.getByRole('button', { name: 'Geförderte Person' })
+  await trigger.click()
+  const search = page.getByRole('combobox', { name: 'Person suchen' })
+  await expect(search).toBeFocused()
+  await search.fill('josE')
+  await expect(page.getByRole('option')).toHaveCount(2)
+  await search.press('ArrowDown')
+  await search.press('Enter')
+  await expect(trigger).toHaveText('José Manuel')
+  await trigger.click()
+  await search.fill('nobody')
+  await expect(page.getByText('Keine Person gefunden')).toBeVisible()
+  await search.press('Escape')
+  await expect(trigger).toHaveText('José Manuel')
+  await trigger.click()
+  await search.fill('mari an')
+  await page.getByRole('option', { name: 'Ana María' }).click()
+  await expect(trigger).toHaveText('Ana María')
 })
