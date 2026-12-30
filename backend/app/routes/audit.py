@@ -66,8 +66,16 @@ def entries():
     for row, name, subject, first, last, email, other_first, other_last, other_email in db.session.execute(query):
         item = dict(id=row.id, action=row.action, created_at=row.created_at.isoformat())
         if accounts:
-            item.update(actor=name, target=subject, actor_name=f"{first} {last}", actor_email=email,
-                        target_name=f"{other_first} {other_last}", target_email=other_email)
+            for key, username, full_name, address in (
+                ("actor", name, f"{first} {last}", email),
+                ("target", subject, f"{other_first} {other_last}", other_email),
+            ):
+                if username is None and address.endswith("@deleted.invalid"):
+                    item[key] = "[deleted]"
+                else:
+                    item[key] = username
+                    item[key + "_name"] = full_name
+                    item[key + "_email"] = address
         if roles:
             item["role_name"] = row.role_name
         if len(changes.get(row.id, [])) > 1:

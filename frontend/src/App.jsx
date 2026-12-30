@@ -339,7 +339,7 @@ export default function App() {
                       />
                     ))}
                     {manage.includes('users') && (
-                      <Route path="/users" element={<UsersPage user={user} />} />
+                      <Route path="/users" element={<UsersPage user={user} setUser={set} />} />
                     )}
                     {manage.includes('roles') && (
                       <Route path="/roles/:roleId?" element={<Roles user={user} />} />

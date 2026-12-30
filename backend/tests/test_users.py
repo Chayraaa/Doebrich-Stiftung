@@ -20,6 +20,45 @@ def sign_in(client, password):
 account = dict(username="anna", email="anna@example.org", first_name="Anna María", last_name="Müller")
 
 
+def test_manage_profile(admin):
+    login(admin)
+    created = send(admin, data=account).json
+    path = f"/{created['id']}"
+    assert admin.get("/api/users" + path).json == dict(account, id=created["id"], identity_locked=False)
+    for fields in ({}, {"first_name": " "}, {"email": "invalid"}, {"username": "bad name"},
+                   {"roles": ["admin"]}, {"active": False}, {"password": "forbidden"}):
+        assert send(admin, path, fields, "PATCH").status_code == 400
+    for fields in ({"email": "ADMIN@example.org"}, {"username": "admin"}):
+        assert send(admin, path, fields, "PATCH").status_code == 409
+    updated = send(admin, path, dict(first_name=" Anne ", last_name="Test", email="NEW@example.org",
+                                     username="anne"), "PATCH")
+    assert updated.json == dict(id=created["id"], first_name="Anne", last_name="Test",
+                                username="anne", email="new@example.org", identity_locked=False)
+    assert send(admin, "/1", {"username": "different"}, "PATCH").status_code == 403
+    assert send(admin, "/1", {"first_name": "Ada B."}, "PATCH").status_code == 200
+    assert send(admin, "/1", method="DELETE").status_code == 403
+
+
+def test_delete_preserves_audit_and_revokes_access(admin):
+    login(admin)
+    created = send(admin, data=account).json
+    path = f"/{created['id']}"
+    member = admin.application.test_client()
+    assert sign_in(member, created["initial_password"]).status_code == 200
+    assert send(admin, path, method="DELETE").status_code == 204
+    assert member.get("/api/auth/me").status_code == 401
+    assert admin.get("/api/users" + path).status_code == 404
+    assert send(admin, path, {"first_name": "Test"}, "PATCH").status_code == 404
+    assert send(admin, path + "/reset-password").status_code == 404
+    assert send(admin, path, method="DELETE").status_code == 404
+    for endpoint in ("users", "role-assignments"):
+        assert all(u["id"] != created["id"] for u in admin.get("/api/" + endpoint).json["users"])
+    events = admin.get("/api/audit-logs").json["items"]
+    assert any(e["action"] == "user.deleted" and e["target"] == "[deleted]" for e in events)
+    assert account["email"] not in str(events)
+    assert send(admin, data=account).status_code == 201
+
+
 def test_account_names(admin):
     login(admin)
     for field in ("first_name", "last_name"):
@@ -61,6 +100,16 @@ def test_directory_access(admin):
         assert member.get("/api/auth/me").json["can_list_users"] == allowed
         response = member.get("/api/users")
         assert response.status_code == (200 if allowed else 403)
+        path = f"/{created['id']}"
+        detail = member.get("/api/users" + path)
+        assert detail.status_code == (200 if permission == "users.read" else 403)
+        patch = send(member, path, {"first_name": account["first_name"]}, "PATCH")
+        assert patch.status_code == (200 if permission == "users.update" else 403)
+        assert send(member, "/1", {"first_name": "Changed"}, "PATCH").status_code == 403
+        assert send(member, path, method="DELETE").status_code == 403
+        assert send(member, "/1", method="DELETE").status_code == 403
+        missing = send(member, "/9999", method="DELETE")
+        assert missing.status_code == (404 if permission == "users.delete" else 403)
         if allowed:
             assert response.cache_control.no_store
             assert response.json["users"] == [

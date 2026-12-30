@@ -93,9 +93,14 @@ ADMIN_FIRST_NAME und ADMIN_LAST_NAME gelten nur beim ersten Anlegen des Admin-Ko
 Fehlende Namen erhalten beim Bootstrap und bei der Migration den Platzhalter `-`.
 Für den Zugriff genügt eines der Rechte `users.read`, `users.update`,
 `users.delete`, `users.assign_role` oder `users.reset_password`.
-Die Benutzerverwaltung bietet eine lokale Suche und bei entsprechender Berechtigung
-einen Passwort-Reset direkt am Konto. Allgemeine Bearbeitungs- und Löschrouten
-sind noch nicht implementiert.
+Die Benutzerverwaltung bietet Suche, Bearbeitung, Rollenvergabe, Passwort-Reset und Löschen.
+`GET /api/users/{id}` erfordert `users.read`, `PATCH` erfordert `users.update`
+und `DELETE` erfordert `users.delete`. Änderbar sind Vorname, Nachname, Benutzername und E-Mail.
+Bei Admin-Konten kann nur der jeweilige Admin seine eigenen Namen ändern.
+Benutzername und E-Mail des Admins bleiben an die Bootstrap-Konfiguration gebunden.
+Das eigene Konto und Admin-Konten sind vor Löschung geschützt. Beim Löschen werden
+Sitzungen widerrufen, Rollen entfernt und persönliche Kontofelder und Anmeldedaten
+geleert oder ersetzt. Die inaktive interne ID bleibt für Publikationen und Audit-Logs erhalten.
 
 Eine Gruppe entspricht einer Rolle. Benutzer können mehrere Rollen haben.
 Die Berechtigungen aller zugeordneten Rollen gelten ab der nächsten Anfrage.

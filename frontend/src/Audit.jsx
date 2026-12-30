@@ -18,6 +18,8 @@ export default function Audit() {
     'language.updated': t('Sprache geändert', 'Language updated'),
     'language.deleted': t('Sprache gelöscht', 'Language deleted'),
     'user.created': t('Konto angelegt', 'Account created'),
+    'user.updated': t('Konto geändert', 'Account updated'),
+    'user.deleted': t('Konto gelöscht', 'Account deleted'),
     'user.password_reset': t('Passwort zurückgesetzt', 'Password reset'),
     'user.password_changed': t('Passwort geändert', 'Password changed'),
     'role.created': t('Rolle erstellt', 'Role created'),
@@ -42,6 +44,7 @@ export default function Audit() {
   )
   function account(row, key) {
     const username = row[key]
+    if (username === '[deleted]') return t('Gelöschtes Konto', 'Deleted account')
     const display = row[key + '_name']
     if (!username) return t('Kontodaten ausgeblendet', 'Account details hidden')
     if (!display) return username

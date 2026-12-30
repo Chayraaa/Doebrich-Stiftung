@@ -98,6 +98,9 @@ test.beforeEach(async ({ page }) => {
     'media.read',
     'roles.create',
     'users.assign_role',
+    'users.read',
+    'users.update',
+    'users.delete',
     'users.reset_password',
   )
   routes['role-assignments'] = {
@@ -131,6 +134,39 @@ test.beforeEach(async ({ page }) => {
   })
   await page.goto('/')
 })
+test('edit an account and confirm removal', async ({ page }) => {
+  let account = {
+    id: 2, first_name: 'Karl', last_name: 'Beispiel', username: 'karl',
+    email: 'k@example.org', role_ids: [],
+  }
+  await page.route('**/api/role-assignments', (route) =>
+    route.fulfill({ json: { users: account ? [account] : [], roles: [] } }),
+  )
+  await page.route('**/api/users/2', (route) => {
+    const request = route.request()
+    if (request.method() === 'DELETE') {
+      account = null
+      return route.fulfill({ status: 204 })
+    }
+    if (request.method() === 'PATCH') {
+      expect(request.postDataJSON()).toEqual({ first_name: 'Karla', email: 'neu@example.org' })
+      account = { ...account, ...request.postDataJSON() }
+    }
+    return route.fulfill({ json: account })
+  })
+  await page.goto('/users')
+  await page.getByTitle('Benutzer bearbeiten').click()
+  await page.getByLabel('Vorname').fill('Karla')
+  await page.getByLabel('E-Mail').fill('neu@example.org')
+  await page.getByRole('button', { name: 'Speichern' }).click()
+  await expect(page.getByText('Karla Beispiel', { exact: true })).toBeVisible()
+  await page.getByTitle('Benutzer löschen').click()
+  await page.getByRole('button', { name: 'Abbrechen' }).click()
+  await page.getByTitle('Benutzer löschen').click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Benutzer löschen' }).click()
+  await expect(page.getByText('Karla Beispiel', { exact: true })).toHaveCount(0)
+})
+
 test('autosave preserves media IDs and next version', async ({ page }) => {
   await page.route('**/api/publications/1/translations/de', (route) =>
     route.request().method() === 'PATCH' ? route.fulfill({ json: { version: 2 } }) : route.fallback(),

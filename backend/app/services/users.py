@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from uuid import uuid4
 
 from flask import current_app
 from flask_security import current_user, hash_password
@@ -16,7 +17,7 @@ def can_list_users(user):
 def list_users():
     """Return account IDs, names, usernames and email addresses ordered by username."""
     query = db.select(User.id, User.username, User.first_name, User.last_name, User.email)
-    query = query.order_by(db.func.lower(User.username), User.id)
+    query = query.where(User.active.is_(True)).order_by(db.func.lower(User.username), User.id)
     return [dict(row) for row in db.session.execute(query).mappings()]
 
 
@@ -38,7 +39,7 @@ def locked_user(user_id):
 
     Return None if the user ID does not exist.
     """
-    return db.session.scalar(db.select(User).filter_by(id=user_id)
+    return db.session.scalar(db.select(User).filter_by(id=user_id, active=True)
                              .with_for_update(of=User).execution_options(populate_existing=True))
 
 
@@ -51,6 +52,51 @@ def audit(user, action, role_name=None):
                             action=action, role_name=role_name))
 
 
+def revoke_sessions(user):
+    """Invalidate the account's login identifier and all open sessions."""
+    current_app.extensions["security"].datastore.set_uniquifier(user)
+    db.session.execute(db.update(UserSession).where(
+        UserSession.user_id == user.id, UserSession.revoked_at.is_(None)
+    ).values(revoked_at=datetime.now(timezone.utc)))
+
+
+def account_details(user):
+    """Return editable profile data and whether the login identity is managed by bootstrap."""
+    return dict(id=user.id, username=user.username, first_name=user.first_name,
+                last_name=user.last_name, email=user.email, identity_locked=user.is_admin)
+
+
+def update_account(user, fields):
+    """Apply validated profile changes and record an audit event if anything changed."""
+    changes = {key: value for key, value in fields.items() if getattr(user, key) != value}
+    if not changes:
+        return
+    for key, value in changes.items():
+        setattr(user, key, value)
+    if "email" in changes:
+        user.confirmed_at = None
+    audit(user, "user.updated")
+    db.session.commit()
+
+
+def delete_account(user):
+    """Remove credentials, profile and memberships while preserving historical references."""
+    revoke_sessions(user)
+    user.roles.clear()
+    user.active = False
+    user.username = None
+    user.email = f"{uuid4().hex}@deleted.invalid"
+    user.first_name = user.last_name = ""
+    user.must_change_password = False
+    for key in ("password", "password_changed_at", "confirmed_at", "current_login_ip",
+                "last_login_ip", "last_login_at", "current_login_at", "login_count",
+                "tf_primary_method", "tf_totp_secret", "tf_phone_number", "us_phone_number",
+                "us_totp_secrets", "mf_recovery_codes", "fs_webauthn_user_handle"):
+        setattr(user, key, None)
+    audit(user, "user.deleted")
+    db.session.commit()
+
+
 def set_password(user, password, temporary):
     """Change the password, revoke all sessions, and log the change.
 
@@ -61,10 +107,7 @@ def set_password(user, password, temporary):
     user.password = hash_password(password)
     user.password_changed_at = now
     user.must_change_password = temporary
-    current_app.extensions["security"].datastore.set_uniquifier(user)
-    db.session.execute(db.update(UserSession).where(
-        UserSession.user_id == user.id, UserSession.revoked_at.is_(None)
-    ).values(revoked_at=now))
+    revoke_sessions(user)
     audit(user, "user.password_reset" if temporary else "user.password_changed")
 
 

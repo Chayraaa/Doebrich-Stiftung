@@ -92,6 +92,10 @@ export async function api(path, method = 'GET', data) {
       429: t('Zu viele Versuche. Bitte später erneut versuchen.', 'Too many attempts. Try again later.'),
     }
     const messages = {
+      'Username or email already exists': t(
+        'Benutzername oder E-Mail ist bereits vergeben.',
+        'Username or email is already in use.',
+      ),
       invalid_scholarship_period: t(
         'Das Förderende darf nicht vor dem Förderbeginn liegen.',
         'The end date must not precede the start date.',

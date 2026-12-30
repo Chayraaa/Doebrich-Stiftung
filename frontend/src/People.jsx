@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAsk } from './dialogs'
 import { Button } from '@/components/ui/button'
 import { useState } from 'react'
-import { Plus, KeyRound, UsersRound } from 'lucide-react'
+import { Pencil, Plus, KeyRound, Trash2, UsersRound } from 'lucide-react'
 import { api, can, form, groups, name, t, useData, useTask } from './core'
 import { Dialog, ErrorText, Field, Load, SearchBox, Submit } from './ui'
 export function Account({ user, out }) {
@@ -78,7 +78,7 @@ export function Account({ user, out }) {
     </>
   )
 }
-export function UsersPage({ user }) {
+export function UsersPage({ user, setUser }) {
   const ask = useAsk(),
     navigate = useNavigate()
   const assign = can(user, 'users.assign_role'),
@@ -87,7 +87,43 @@ export function UsersPage({ user }) {
     [modal, show] = useState(null)
   const { run, error, busy, clear } = useTask()
   const add = t('Benutzer anlegen', 'Create user'),
+    edit = t('Benutzer bearbeiten', 'Edit user'),
+    remove = t('Benutzer löschen', 'Delete user'),
     reset = t('Passwort zurücksetzen', 'Reset password')
+  const profile = modal?.profile
+  async function editProfile(u) {
+    const data = can(user, 'users.read') ? await api('users/' + u.id) : u
+    show({ profile: data })
+  }
+  async function saveProfile(data) {
+    const changes = Object.fromEntries(
+      Object.entries(data).filter(([key, value]) => value !== profile[key]),
+    )
+    if (Object.keys(changes).length) {
+      const saved = await api('users/' + profile.id, 'PATCH', changes)
+      if (saved.id === user.id) setUser((previous) => ({ ...previous, ...saved }))
+      source.refresh()
+    }
+    show(null)
+  }
+  async function deleteProfile(u) {
+    const confirmed = await ask(
+      name(u) +
+        ' · @' +
+        u.username +
+        ' · ' +
+        u.email +
+        '\n\n' +
+        t(
+          'Das Konto wird dauerhaft entfernt und alle Sitzungen werden beendet. Beiträge und Protokolle bleiben erhalten.',
+          'This permanently removes the account and ends all sessions. Publications and audit records are retained.',
+        ),
+      { title: remove, ok: remove },
+    )
+    if (!confirmed) return
+    await api('users/' + u.id, 'DELETE')
+    source.refresh()
+  }
   function close() {
     if (!busy) {
       show(null)
@@ -116,7 +152,9 @@ export function UsersPage({ user }) {
           <Load source={source}>
             {source.data?.users
               .filter((u) =>
-                (name(u) + ' ' + u.email + ' ' + u.username).toLowerCase().includes(query.toLowerCase()),
+                (name(u) + ' ' + u.email + ' ' + u.username)
+                  .toLowerCase()
+                  .includes(query.toLowerCase()),
               )
               .map((u) => (
                 <div key={u.id} className="entry">
@@ -127,13 +165,24 @@ export function UsersPage({ user }) {
                     </small>
                   </div>
                   <div className="row">
+                    {can(user, 'users.update') && (!u.protected || u.id === user.id) && (
+                      <Button
+                        variant="outline"
+                        disabled={busy}
+                        title={edit}
+                        aria-label={edit + ' · ' + name(u)}
+                        onClick={() => run(() => editProfile(u))}
+                      >
+                        <Pencil />
+                      </Button>
+                    )}
                     {assign && (
                       <Button variant="outline" onClick={() => show(u)}>
                         <UsersRound />
                         {groups.roles}
                       </Button>
                     )}
-                    {can(user, 'users.reset_password') && u.id !== user.id && (
+                    {can(user, 'users.reset_password') && !u.protected && u.id !== user.id && (
                       <Button
                         variant="outline"
                         title={reset}
@@ -158,6 +207,17 @@ export function UsersPage({ user }) {
                         <KeyRound />
                       </Button>
                     )}
+                    {can(user, 'users.delete') && u.id !== user.id && !u.protected && (
+                      <Button
+                        variant="outline"
+                        disabled={busy}
+                        title={remove}
+                        aria-label={remove + ' · ' + name(u)}
+                        onClick={() => run(() => deleteProfile(u))}
+                      >
+                        <Trash2 />
+                      </Button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -172,41 +232,54 @@ export function UsersPage({ user }) {
             title={
               modal === 'create'
                 ? add
-                : modal.initial_password
-                  ? t('Initialpasswort', 'Temporary password')
-                  : name(modal)
+                : profile
+                  ? edit
+                  : modal.initial_password
+                    ? t('Initialpasswort', 'Temporary password')
+                    : name(modal)
             }
           >
-            {modal === 'create' ? (
+            {modal === 'create' || profile ? (
               <form
                 onSubmit={(e) => {
                   e.preventDefault()
                   const data = form(e)
-                  run(() => issue('users', data))
+                  run(() => (profile ? saveProfile(data) : issue('users', data)))
                 }}
               >
                 {Object.entries({
                   first_name: t('Vorname', 'First name'),
                   last_name: t('Nachname', 'Last name'),
                   username: t('Benutzername', 'Username'),
-                  email: 'E-Mail',
+                  email: t('E-Mail', 'Email'),
                 }).map(([k, v]) => (
                   <Field
                     key={k}
                     name={k}
+                    defaultValue={profile?.[k] ?? ''}
+                    disabled={profile?.identity_locked && ['username', 'email'].includes(k)}
+                    pattern={k === 'username' ? '[a-zA-Z0-9._\\-]+' : undefined}
                     maxLength={255}
                     type={k === 'email' ? 'email' : 'text'}
                     label={v}
                   />
                 ))}
-                <Submit busy={busy}>{add}</Submit>
+                {profile?.identity_locked && (
+                  <small>
+                    {t(
+                      'Benutzername und E-Mail sind in der Serverkonfiguration festgelegt.',
+                      'Username and email are set in the server configuration.',
+                    )}
+                  </small>
+                )}
+                <Submit busy={busy}>{profile ? t('Speichern', 'Save') : add}</Submit>
               </form>
             ) : modal.initial_password ? (
               <>
                 <p>
                   {name(modal)} ·{' '}
-                  {t('Nur einmal sichtbar. Gültigkeit in Stunden', 'Shown once. Validity in hours')}:{' '}
-                  {modal.initial_password_ttl_hours}
+                  {t('Nur einmal sichtbar. Gültigkeit in Stunden', 'Shown once. Validity in hours')}
+                  : {modal.initial_password_ttl_hours}
                 </p>
                 <input readOnly value={modal.initial_password} onFocus={(e) => e.target.select()} />
                 <Button
@@ -264,7 +337,11 @@ export function UsersPage({ user }) {
                       {can(user, 'roles.read') &&
                         can(user, 'roles.manage_permissions') &&
                         r.editable && (
-                          <Button size="sm" variant="ghost" onClick={() => navigate('/roles/' + r.id)}>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => navigate('/roles/' + r.id)}
+                          >
                             {t('Berechtigungen', 'Permissions')}
                           </Button>
                         )}

@@ -54,7 +54,7 @@ def permissions():
 @requires(Permission.USERS_ASSIGN_ROLE)
 def assignments():
     """Return membership details and the roles the caller may assign."""
-    accounts = db.session.scalars(db.select(User).options(db.selectinload(User.roles))
+    accounts = db.session.scalars(db.select(User).where(User.active.is_(True)).options(db.selectinload(User.roles))
                                   .order_by(db.func.lower(User.username), User.id))
     available = db.session.scalars(db.select(Role).order_by(Role.name))
     return {

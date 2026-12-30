@@ -1019,6 +1019,59 @@ paths:
         '401': {description: Login required}
         '403': {description: Forbidden}
         '409': {description: Duplicate username or email}
+  /api/users/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 2147483647}}
+    get:
+      description: Requires users.read.
+      responses:
+        '200':
+          description: Account profile
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UserProfile'}
+        '400': {description: Invalid ID}
+        '401': {description: Login required}
+        '403': {description: Forbidden}
+        '404': {description: Unknown user}
+    patch:
+      description: Requires users.update. Bootstrap administrators may only edit their own names on admin accounts.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              additionalProperties: false
+              properties:
+                username: {type: string, pattern: '^[a-zA-Z0-9._-]{1,255}$'}
+                first_name: {type: string, minLength: 1, maxLength: 255, pattern: '\S'}
+                last_name: {type: string, minLength: 1, maxLength: 255, pattern: '\S'}
+                email: {type: string, format: email, maxLength: 255}
+      responses:
+        '200':
+          description: Updated account
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UserProfile'}
+        '400': {description: Invalid input}
+        '401': {description: Login required}
+        '403': {description: Forbidden}
+        '404': {description: Unknown user}
+        '409': {description: Duplicate username or email}
+    delete:
+      description: Requires users.delete. Removes credentials and personal fields while preserving references.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204': {description: Account removed}
+        '400': {description: Invalid request}
+        '401': {description: Login required}
+        '403': {description: Cannot remove own account or administrators}
+        '404': {description: Unknown user}
   /api/users/me/password:
     patch:
       parameters:
@@ -1620,6 +1673,16 @@ components:
             content: {type: string}
             preview: {type: string}
             download: {type: string}
+    UserProfile:
+      type: object
+      required: [id, username, first_name, last_name, email, identity_locked]
+      properties:
+        id: {type: integer}
+        username: {type: string, nullable: true}
+        first_name: {type: string}
+        last_name: {type: string}
+        email: {type: string}
+        identity_locked: {type: boolean}
     UserSummary:
       type: object
       additionalProperties: false
