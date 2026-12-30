@@ -42,7 +42,7 @@ def test_access_policy(client):
     with app.app_context():
         db.create_all()
         store = app.extensions["security"].datastore
-        user = store.create_user(email="test@example.org")
+        user = store.create_user(email="test@example.org", first_name="Test", last_name="User")
         db.session.commit()
         uid = user.get_id()
 

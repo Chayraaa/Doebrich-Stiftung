@@ -30,12 +30,15 @@ def directory():
 @requires(Permission.USERS_CREATE)
 def create():
     data = request.get_json()
+    names = {key: data[key].strip() for key in ("first_name", "last_name")}
+    if not all(names.values()):
+        return {"error": "First and last name are required"}, 400
     try:
         email = validate_email(data["email"], check_deliverability=False).normalized.lower()
     except EmailNotValidError:
         return {"error": "Invalid email"}, 400
     try:
-        return issue_initial(username=data["username"], email=email), 201
+        return issue_initial(username=data["username"], email=email, **names), 201
     except IntegrityError:
         db.session.rollback()
         return {"error": "Username or email already exists"}, 409

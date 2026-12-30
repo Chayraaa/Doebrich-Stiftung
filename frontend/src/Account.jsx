@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import UserDirectory from './UserDirectory'
+import { displayName } from './userName'
 
 function InitialPassword({ account, close }) {
   const dialog = useRef(null)
@@ -20,7 +21,7 @@ function InitialPassword({ account, close }) {
   return (
     <dialog ref={dialog} onClose={close} aria-labelledby="issued">
       <h2 id="issued">Initialpasswort</h2>
-      <p>{account.username} · ID {account.id}</p>
+      <p>{displayName(account)} · ID {account.id}</p>
       <p>Nur jetzt sichtbar und {account.initial_password_ttl_hours} {account.initial_password_ttl_hours === 1 ? 'Stunde' : 'Stunden'} gültig.
         Gib das Passwort über einen sicheren Kanal weiter.</p>
       <input aria-label="Initialpasswort" readOnly value={account.initial_password}
@@ -106,6 +107,8 @@ export default function Account({ user, write, signedOut }) {
       {allowed('users.create') && <details>
         <summary>Benutzer erstellen</summary>
         <form onSubmit={submit('create')}>
+          <label>Vorname<input name="first_name" required maxLength={255} pattern=".*\S.*" /></label>
+          <label>Nachname<input name="last_name" required maxLength={255} pattern=".*\S.*" /></label>
           <label>Benutzername<input name="username" required maxLength={255} pattern="[a-zA-Z0-9._\-]+" title="Buchstaben A–Z, Zahlen, Punkt, Unterstrich oder Bindestrich" /></label>
           <label>E-Mail<input type="email" name="email" required maxLength={255} /></label>
           {error.create && <p role="alert">{error.create}</p>}

@@ -14,7 +14,8 @@ def test_policy_change(admin, monkeypatch):
     admin.application.config["PASSWORD_POLICY"] = policy
     result = login(admin)
     assert result.json["user"]["password_policy"]["min_length"] == 30
-    created = send(admin, data={"username": "demo", "email": "demo@example.org"})
+    created = send(admin, data={"username": "demo", "email": "demo@example.org",
+                                "first_name": "Demo", "last_name": "Test"})
     assert policy.accepts(created.json["initial_password"])
     data = {"current_password": "test-password-12345", "new_password": "x" * 30}
     assert send(admin, "/me/password", data, "PATCH").status_code == 400

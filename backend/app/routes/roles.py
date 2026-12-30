@@ -57,6 +57,7 @@ def assignments():
     available = db.session.scalars(db.select(Role).order_by(Role.name))
     return {
         "users": [dict(id=u.id, username=u.username, email=u.email,
+                       first_name=u.first_name, last_name=u.last_name,
                        protected=u.id == current_user.id or u.has_role("admin"),
                        role_ids=sorted(r.id for r in u.roles)) for u in accounts],
         "roles": [dict(id=r.id, name=r.name, editable=editable(r)) for r in available],

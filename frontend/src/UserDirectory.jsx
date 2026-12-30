@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { displayName } from './userName'
 
 export default function UserDirectory({ currentId, refreshId, busy, error, reset }) {
   const [accounts, setAccounts] = useState(null)
@@ -23,8 +24,9 @@ export default function UserDirectory({ currentId, refreshId, busy, error, reset
     return () => controller.abort()
   }, [open, refreshId])
 
-  const matches = accounts?.filter(({ id, username, email }) =>
-    [id, username, email].some(value => String(value ?? '').toLowerCase().includes(query.trim().toLowerCase())))
+  const matches = accounts?.filter(account =>
+    [account.id, displayName(account), account.email].some(value =>
+      String(value).toLowerCase().includes(query.trim().toLowerCase())))
 
   return (
     <details className="directory" onToggle={event => {
@@ -40,9 +42,11 @@ export default function UserDirectory({ currentId, refreshId, busy, error, reset
         {failed ? <p role="alert">Benutzerliste nicht verfügbar.</p> : !matches && <p>Laden …</p>}
         {error && <p role="alert">{error}</p>}
         {matches?.length === 0 && <p>Keine passenden Konten.</p>}
-        {matches?.map(({ id, username, email }) => (
+        {matches?.map(account => {
+          const { id, email } = account
+          return (
           <article key={id}>
-            <strong>{username || 'Ohne Benutzername'}</strong> · ID {id}
+            <strong>{displayName(account)}</strong> · ID {id}
             <div>{email}</div>
             {reset && currentId !== id &&
               <form onSubmit={reset} data-account={email}>
@@ -50,7 +54,8 @@ export default function UserDirectory({ currentId, refreshId, busy, error, reset
                 <button disabled={busy}>Passwort zurücksetzen</button>
               </form>}
           </article>
-        ))}
+          )
+        })}
       </section>
     </details>
   )

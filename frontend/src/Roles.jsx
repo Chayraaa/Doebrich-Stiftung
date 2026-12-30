@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import './Roles.css'
+import { displayName, fullName } from './userName'
 
 const labels = {
   'media.create': 'Medien hochladen',
@@ -55,7 +56,7 @@ export default function Roles({ user, write, signedOut, setUser, children }) {
   const members = page === 'members'
   const items = members ? data.users : data.roles
   const filtered = items.filter(item =>
-    [item.name, item.username, item.email, item.description].some(value =>
+    [item.name, item.username, fullName(item), item.email, item.description].some(value =>
       value?.toLowerCase().includes(query.trim().toLowerCase())))
   const active = filtered.find(item => item.id === selected) || filtered[0]
   const editable = !members && active && active.name.toLowerCase() !== 'admin' &&
@@ -150,7 +151,7 @@ export default function Roles({ user, write, signedOut, setUser, children }) {
                 {filtered.map(item => (
                   <button key={item.id} aria-pressed={mode !== 'create' && item.id === active?.id}
                     onClick={() => { setSelected(item.id); setMode(''); setMessage(''); setError('') }}>
-                    {members ? item.username || item.email : item.name}
+                    {members ? displayName(item) : item.name}
                     <span>{members ? item.email : item.permissions.length + ' Rechte'}</span>
                   </button>
                 ))}
@@ -166,7 +167,7 @@ export default function Roles({ user, write, signedOut, setUser, children }) {
                 cancel={() => can('roles.read') ? setMode('') : open('account')} />
             </> : !active ? <p>Wähle einen Eintrag aus.</p> : members ? <>
               <small>Rollenzuordnung</small>
-              <h2>{active.username || active.email}</h2>
+              <h2>{displayName(active)}</h2>
               <p>{active.email}</p>
               <p>{active.protected ? 'Eigene Konten und Administratorkonten sind geschützt.' : 'Jede Änderung wird sofort gespeichert.'}</p>
               {data.roles.map(role => (

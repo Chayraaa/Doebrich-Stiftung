@@ -17,7 +17,23 @@ def sign_in(client, password):
                        headers={"X-CSRF-Token": token})
 
 
-account = dict(username="anna", email="anna@example.org")
+account = dict(username="anna", email="anna@example.org", first_name="Anna María", last_name="Müller")
+
+
+def test_account_names(admin):
+    login(admin)
+    for field in ("first_name", "last_name"):
+        missing = account.copy()
+        del missing[field]
+        assert send(admin, data=missing).status_code == 400
+        assert send(admin, data={**account, field: "   "}).status_code == 400
+    result = send(admin, data={**account, "first_name": "  Anna María "}).json
+    member = admin.application.test_client()
+    profile = sign_in(member, result["initial_password"]).json["user"]
+    assigned = admin.get("/api/role-assignments").json["users"]
+    entry = next(row for row in assigned if row["id"] == result["id"])
+    for row in (result, profile, entry, member.get("/api/auth/me").json):
+        assert (row["first_name"], row["last_name"]) == ("Anna María", "Müller")
 
 
 def test_directory_access(admin):
@@ -48,7 +64,7 @@ def test_directory_access(admin):
         if allowed:
             assert response.cache_control.no_store
             assert response.json["users"] == [
-                dict(id=1, username="admin", email="admin@example.org"),
+                dict(id=1, username="admin", email="admin@example.org", first_name="Ada", last_name="Beispiel"),
                 dict(id=created["id"], **account),
             ]
 

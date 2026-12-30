@@ -12,13 +12,22 @@ def admin(client, monkeypatch):
     with app.app_context():
         db.create_all()
     monkeypatch.setenv("ADMIN_USERNAME", "admin")
+    monkeypatch.setenv("ADMIN_FIRST_NAME", "Ada")
+    monkeypatch.setenv("ADMIN_LAST_NAME", "Beispiel")
     monkeypatch.setenv("ADMIN_EMAIL", "admin@example.org")
     monkeypatch.setenv("ADMIN_PASSWORD", "test-password-12345")
     runner = app.test_cli_runner()
     assert runner.invoke(args=["admin", "bootstrap"]).exit_code == 0
     monkeypatch.delenv("ADMIN_PASSWORD")
+    monkeypatch.setenv("ADMIN_FIRST_NAME", "Changed")
+    monkeypatch.setenv("ADMIN_LAST_NAME", "Changed")
     assert runner.invoke(args=["admin", "bootstrap"]).exit_code == 0
     return client
+
+
+def test_admin_names_only_set_on_creation(admin):
+    profile = login(admin).json["user"]
+    assert (profile["first_name"], profile["last_name"]) == ("Ada", "Beispiel")
 
 
 def login(client, password="test-password-12345"):

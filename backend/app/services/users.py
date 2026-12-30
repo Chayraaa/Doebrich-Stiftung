@@ -14,8 +14,9 @@ def can_list_users(user):
 
 
 def list_users():
-    """Return account IDs, usernames and email addresses ordered by username."""
-    query = db.select(User.id, User.username, User.email).order_by(db.func.lower(User.username), User.id)
+    """Return account IDs, names, usernames and email addresses ordered by username."""
+    query = db.select(User.id, User.username, User.first_name, User.last_name, User.email)
+    query = query.order_by(db.func.lower(User.username), User.id)
     return [dict(row) for row in db.session.execute(query).mappings()]
 
 
@@ -82,6 +83,7 @@ def issue_initial(user=None, **attributes):
     else:
         set_password(user, password, temporary=True)
     result = dict(id=user.id, username=user.username, email=user.email, active=user.active,
+                  first_name=user.first_name, last_name=user.last_name,
                   initial_password_ttl_hours=current_app.config["INITIAL_PASSWORD_TTL_HOURS"],
                   roles=[r.name for r in user.roles], must_change_password=True, initial_password=password)
     db.session.commit()

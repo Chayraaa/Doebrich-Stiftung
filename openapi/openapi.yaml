@@ -167,10 +167,12 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [id, username, email, protected, role_ids]
+                      required: [id, username, first_name, last_name, email, protected, role_ids]
                       properties:
                         id: {type: integer}
                         username: {type: string, nullable: true}
+                        first_name: {type: string, maxLength: 255}
+                        last_name: {type: string, maxLength: 255}
                         email: {type: string}
                         protected: {type: boolean}
                         role_ids: {type: array, items: {type: integer}}
@@ -408,9 +410,11 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [username, email]
+              required: [username, first_name, last_name, email]
               properties:
                 username: {type: string, pattern: '^[a-zA-Z0-9._-]{1,255}$'}
+                first_name: {type: string, minLength: 1, maxLength: 255, pattern: '\S'}
+                last_name: {type: string, minLength: 1, maxLength: 255, pattern: '\S'}
                 email: {type: string, format: email, maxLength: 255}
       responses:
         '201': {$ref: '#/components/responses/Initial'}
@@ -578,8 +582,10 @@ components:
     UserSummary:
       type: object
       additionalProperties: false
-      required: [id, username, email]
+      required: [id, username, first_name, last_name, email]
       properties:
+        first_name: {type: string, maxLength: 255}
+        last_name: {type: string, maxLength: 255}
         id: {type: integer}
         username: {type: string, nullable: true}
         email: {type: string}
@@ -600,8 +606,10 @@ components:
         permissions: {type: array, items: {type: string}}
     Account:
       type: object
-      required: [id, username, roles, must_change_password]
+      required: [id, username, first_name, last_name, roles, must_change_password]
       properties:
+        first_name: {type: string, maxLength: 255}
+        last_name: {type: string, maxLength: 255}
         id: {type: integer}
         username: {type: string, nullable: true}
         roles: {type: array, items: {type: string}}

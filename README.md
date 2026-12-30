@@ -8,7 +8,7 @@ Für einen neuen Checkout .env.example nach .env kopieren und POSTGRES_PASSWORD,
 SECRET_KEY und SECURITY_PASSWORD_SALT setzen. Für jeden Wert separat
 `python -c "import secrets; print(secrets.token_hex(32))"` ausführen.
 Die Werte pro Umgebung getrennt und über Neustarts hinweg stabil halten.
-ADMIN_USERNAME und ADMIN_EMAIL setzen und für ADMIN_PASSWORD ein eigenes
+ADMIN_USERNAME, ADMIN_FIRST_NAME, ADMIN_LAST_NAME und ADMIN_EMAIL setzen und für ADMIN_PASSWORD ein eigenes
 zufälliges Passwort gemäß den PASSWORD_*-Einstellungen generieren.
 
 PASSWORD_MIN_LENGTH und PASSWORD_MAX_LENGTH steuern die Länge neuer Passwörter
@@ -82,10 +82,13 @@ Für lokale HTTP-Entwicklung setzt Compose SESSION_COOKIE_SECURE auf false.
 Unter „Rollen & Rechte“ eine Rolle erstellen, auswählen und über die
 Kontrollkästchen Rechte vergeben oder entziehen. Name und Beschreibung
 werden mit „Änderungen speichern“ übernommen. Unter „Rollen zuweisen“
-ein Konto über Benutzername oder E-Mail suchen und die gewünschten Rollen
+ein Konto über Namen, Benutzernamen oder E-Mail suchen und die gewünschten Rollen
 auswählen. Jedes Kontrollkästchen speichert die Änderung sofort.
 
-Die Benutzerliste unter `GET /api/users` enthält ID, Benutzername und E-Mail.
+Die Benutzerliste unter `GET /api/users` enthält ID, Benutzername, Vorname, Nachname und E-Mail.
+`POST /api/users` verlangt `first_name` und `last_name` mit jeweils bis zu 255 Zeichen.
+ADMIN_FIRST_NAME und ADMIN_LAST_NAME gelten nur beim ersten Anlegen des Admin-Kontos.
+Fehlende Namen erhalten beim Bootstrap und bei der Migration den Platzhalter `-`.
 Für den Zugriff genügt eines der Rechte `users.read`, `users.update`,
 `users.delete`, `users.assign_role` oder `users.reset_password`.
 Das Test-Frontend bietet eine lokale Suche und bei entsprechender Berechtigung
@@ -266,6 +269,8 @@ erDiagram
     }
     user {
         integer id PK
+        varchar(255) first_name
+        varchar(255) last_name
         boolean must_change_password
         timestamp_with_time_zone password_changed_at "nullable"
         varchar(64) fs_webauthn_user_handle UK "nullable"
@@ -326,7 +331,6 @@ bei fachlichen Änderungen separat aktualisieren und umgesetzte Teile abgleichen
 Diese Entwürfe folgen dem [Referenzchat](https://chatgpt.com/share/6b34a39c-b068-83eb-aaeb-3e0d1d5a486e).
 Sie sind noch keine Migrationen. Wiederholte Tabellen zeigen jeweils nur die
 für den Ausschnitt benötigten Felder. `user` ist das bestehende Benutzerkonto.
-Vor- und Nachname sind geplante Ergänzungen.
 
 ### Redaktion, Übersetzungen und Versionen
 

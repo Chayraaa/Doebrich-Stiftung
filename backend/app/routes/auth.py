@@ -22,6 +22,7 @@ def dummy_hash():
 
 def profile():
     return dict(id=current_user.id, username=current_user.username,
+                first_name=current_user.first_name, last_name=current_user.last_name,
                 can_list_users=can_list_users(current_user),
                 password_policy=asdict(current_app.config["PASSWORD_POLICY"]),
                 must_change_password=current_user.must_change_password,

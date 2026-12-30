@@ -11,5 +11,7 @@ class Role(db.Model, fsqla.FsRoleMixin):
 
 
 class User(db.Model, fsqla.FsUserMixin):
+    first_name = db.Column(db.String(255), nullable=False)
+    last_name = db.Column(db.String(255), nullable=False)
     must_change_password = db.Column(db.Boolean, nullable=False, server_default=db.false())
     password_changed_at = db.Column(db.DateTime(timezone=True))

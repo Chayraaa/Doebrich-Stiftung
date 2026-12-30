@@ -9,7 +9,7 @@ def test_media_metadata(client):
     with client.application.app_context():
         db.create_all()
         uploader = client.application.extensions["security"].datastore.create_user(
-            email="editor@example.org"
+            email="editor@example.org", first_name="Test", last_name="Editor"
         )
         values = dict(uploader=uploader, object_key="reports/annual.pdf",
                       original_filename="Jahresbericht.pdf", mime_type="application/pdf",
