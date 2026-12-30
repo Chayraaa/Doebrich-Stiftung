@@ -65,3 +65,20 @@ def bootstrap():
 def cleanup():
     cleanup_expired()
     db.session.commit()
+
+
+@admin.command("cleanup-explorer")
+def cleanup_explorer():
+    """Retry deletion of purged explorer objects."""
+    from ..services.explorer_storage import remove_pending
+    remove_pending()
+
+
+@admin.command("import-internal")
+@click.option("--shared-revision", type=click.IntRange(min=1))
+@click.option("--review", is_flag=True)
+@click.option("--repair", is_flag=True)
+def import_internal(shared_revision, review, repair):
+    """Receive validated files from the local Stiftung browser import."""
+    from .explorer_import import run_import
+    run_import(shared_revision, review, repair)

@@ -11,6 +11,7 @@ import {
   Globe,
   Languages,
   Files,
+  FolderOpen,
   Newspaper,
   MapPin,
   CalendarDays,
@@ -37,8 +38,10 @@ import { lazy } from 'react'
 import Audit from './Audit'
 import Publications from './Publications'
 const Reference = lazy(() => import('./Reference'))
+const Explorer = lazy(() => import('./Explorer'))
 const icons = {
   all: Files,
+  explorer: FolderOpen,
   news: Newspaper,
   foundation_news: Landmark,
   travel_report: MapPin,
@@ -218,6 +221,7 @@ export default function App() {
     allowed(k + '.read'),
   )
   const manage = [
+    ...(allowed('explorer.read') ? ['explorer'] : []),
     ...(user.can_list_users || allowed('users.create') ? ['users'] : []),
     ...(allowed('roles.read') ? ['roles'] : []),
     ...(allowed('audit.read') ? ['audit'] : []),
@@ -338,6 +342,9 @@ export default function App() {
                         element={<Reference key={kind} kind={kind} user={user} />}
                       />
                     ))}
+                    {manage.includes('explorer') && (
+                      <Route path="/explorer/:folderId?" element={<Explorer user={user} />} />
+                    )}
                     {manage.includes('users') && (
                       <Route path="/users" element={<UsersPage user={user} setUser={set} />} />
                     )}

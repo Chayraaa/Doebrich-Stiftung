@@ -8,6 +8,7 @@ from .validation import init_validation
 from .routes.reference import reference
 from .routes.main import main
 from .routes.media import media
+from .routes.explorer import explorer
 from .routes.auth import auth
 from .routes.audit import audit
 from .routes.users import users
@@ -24,6 +25,7 @@ def create_app(config=None):
     db.init_app(app)
     migrate.init_app(app, db)
     app.register_blueprint(media)
+    app.register_blueprint(explorer)
     init_security(app)
     init_validation(app)
     app.cli.add_command(cli.admin)

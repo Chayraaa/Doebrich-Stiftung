@@ -5,7 +5,7 @@ from flask import current_app
 from flask_security import current_user, hash_password
 
 from ..extensions import db
-from ..models import AuditLog, User, UserSession
+from ..models import AuditLog, ExplorerAccess, User, UserSession
 from ..permissions import USER_LIST_PERMISSIONS
 
 
@@ -83,6 +83,7 @@ def delete_account(user):
     """Remove credentials, profile and memberships while preserving historical references."""
     revoke_sessions(user)
     user.roles.clear()
+    db.session.execute(db.delete(ExplorerAccess).filter_by(user_id=user.id))
     user.active = False
     user.username = None
     user.email = f"{uuid4().hex}@deleted.invalid"

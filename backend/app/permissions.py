@@ -23,6 +23,19 @@ class Permission(StrEnum):
     MEDIA_READ = "media.read"
     MEDIA_UPDATE = "media.update"
     MEDIA_DELETE = "media.delete"
+    EXPLORER_READ = "explorer.read"
+    EXPLORER_DOWNLOAD = "explorer.download"
+    EXPLORER_UPLOAD = "explorer.upload"
+    EXPLORER_CREATE_FOLDER = "explorer.create_folder"
+    EXPLORER_RENAME = "explorer.rename"
+    EXPLORER_MOVE = "explorer.move"
+    EXPLORER_COPY = "explorer.copy"
+    EXPLORER_OVERWRITE = "explorer.overwrite"
+    EXPLORER_DELETE = "explorer.delete"
+    EXPLORER_RESTORE = "explorer.restore"
+    EXPLORER_PURGE = "explorer.purge"
+    EXPLORER_MANAGE_PERMISSIONS = "explorer.manage_permissions"
+    EXPLORER_FULL_ACCESS = "explorer.full_access"
     USERS_READ = "users.read"
     USERS_UPDATE = "users.update"
     USERS_DELETE = "users.delete"
@@ -55,6 +68,11 @@ USER_LIST_PERMISSIONS = (
 
 # Suggested prerequisites for complete workflows in the admin UI.
 DEPENDENCIES = {
+    **{p.value: ["explorer.read"] for p in Permission
+       if p.startswith("explorer.") and p != Permission.EXPLORER_READ},
+    "explorer.copy": ["explorer.read", "explorer.download", "explorer.upload"],
+    "explorer.manage_permissions": ["explorer.read", "users.read", "roles.read"],
+    "explorer.full_access": ["explorer.read", "users.read", "roles.read"],
     **{f"{kind}.{action}": [f"{kind}.read"] for kind in ("countries", "languages")
        for action in ("create", "update", "delete")},
     **{f"{kind}.{action}": [f"{kind}.read", "countries.read"]

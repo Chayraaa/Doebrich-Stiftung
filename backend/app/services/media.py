@@ -45,7 +45,7 @@ def inspect_video(stream):
         return frame.width, frame.height
 
 
-def inspect_file(upload):
+def inspect_file(upload, *, limit_mb=None):
     """Validate an image, MP4 or PDF and return metadata and a unique storage key."""
     name = PurePosixPath((upload.filename or "").replace("\\", "/")).name
     if not name or len(name) > 255 or not name.isprintable():
@@ -53,7 +53,9 @@ def inspect_file(upload):
     suffix = PurePosixPath(name).suffix.lower()
     stream = upload.stream
     size = stream.seek(0, 2)
-    if size > current_app.config["MEDIA_MAX_UPLOAD_MB"] * 1024**2:
+    if limit_mb is None:
+        limit_mb = current_app.config["MEDIA_MAX_UPLOAD_MB"]
+    if size > limit_mb * 1024**2:
         raise RequestEntityTooLarge()
     stream.seek(0)
     width = height = None

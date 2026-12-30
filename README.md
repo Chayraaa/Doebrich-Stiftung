@@ -222,7 +222,7 @@ Standardsprache schlägt mit HTTP 409 fehl.
 
 Alle Medienrouten erfordern aktuell eine Sitzung. Die Rechte gelten für den
 gesamten Medienbestand, unabhängig vom Urheber. Der Explorer-Bucket wird von
-diesen Routen nicht verwendet und benötigt später eigene Berechtigungen.
+diesen Routen nicht verwendet und hat eigene Berechtigungen.
 
 | Methode | Pfad | Recht |
 |---|---|---|
@@ -293,7 +293,7 @@ s3data erhalten. SeaweedFS legt beim Start zwei Buckets an.
 | Zweck | Variable | Entwicklung | Zugriff in `app.services.storage` |
 |---|---|---|---|
 | Backend-Dateien für `Media` | `S3_MEDIA_BUCKET` | `stiftung-dev` | `get_media_bucket()` |
-| Späterer Datei-Explorer | `S3_EXPLORER_BUCKET` | `stiftung-explorer-dev` | `get_explorer_bucket()` |
+| Privater Datei-Explorer | `S3_EXPLORER_BUCKET` | `stiftung-explorer-dev` | `get_explorer_bucket()` |
 
 Die Namen müssen verschieden sein. Beide Buckets verwenden denselben S3-Zugang.
 `get_bucket()` bleibt als Alias für den Medien-Bucket erhalten. Erst der Zugriff
@@ -302,6 +302,95 @@ anlegen und Endpoint, Region, Namen und Zugangsdaten in der Umgebung setzen.
 Für ein lokal ausgeführtes Backend die S3-Werte aus compose.override.yaml
 in .env übernehmen und S3_ENDPOINT_URL=http://127.0.0.1:8333 setzen.
 Die Entwicklungszugänge ausschließlich für lokale Testdaten verwenden.
+
+### Privater Datei-Explorer
+
+Unter **Verwaltung → Dateien** öffnet `/explorer` die Übersicht. Unterordner haben
+eigene URLs. Die Migration gibt der Systemrolle alle Explorer-Rechte. Andere
+Rollen benötigen `explorer.read` und die jeweils benötigten globalen Aktionen.
+Erst eine Freigabe am Stammordner oder einem Unterordner gewährt Zugriff.
+Das Schild am Ordner öffnet die Freigaben für Rollen und einzelne Konten.
+Beispielsweise benötigt eine Leserin für einen Download sowohl global als
+auch am Ordner die Aktionen `read` und `download`.
+
+- Treffen mehrere Freigaben zu, werden sie vereinigt und mit den globalen
+  Rechten geschnitten. Ordner erben diese Regeln standardmäßig.
+  Direkt freigegebene Ordner erscheinen auch ohne sichtbaren Elternordner.
+- `explorer.full_access` erlaubt mit `explorer.read` alle Aktionen in sämtlichen
+  Ordnern. Nur damit kann man Vererbung unterbrechen, Verwaltungsrechte
+  weitergeben und Ordner über unterschiedliche Freigabebereiche verschieben.
+- `explorer.manage_permissions` erlaubt direkte Freigaben im eigenen Umfang.
+  Die Freigabeverwaltung erfordert zusätzlich `users.read` und `roles.read`.
+- `upload` legt Dateien an, `overwrite` speichert eine neue Version. Der
+  Explorer bietet die aktuelle Version an. `copy` kopiert einzelne Dateien
+  mit Downloadrecht und Uploadrecht im Zielordner.
+- `move` prüft Quelle, Teilbaum und Ziel sowie je nach Typ `create_folder`
+  oder `upload` im Ziel. Enthaltene Dateien müssen lesbar und herunterladbar
+  sein. Bei unterschiedlichen Freigabebereichen kann sich der Leserkreis ändern.
+- `delete` verschiebt in den Papierkorb, `restore` stellt am ursprünglichen
+  Ort wieder her. `purge` entfernt den gesamten Teilbaum einschließlich
+  alter Versionen. Bei S3-Ausfällen bleiben Löschaufträge in PostgreSQL.
+  Mit `flask --app wsgi admin cleanup-explorer` werden sie erneut versucht.
+
+Die API unter `/api/explorer` liefert die sichtbare Struktur einschließlich
+wirksamer Rechte. Inhalte werden mit Sitzung und erneuter Rechteprüfung über
+Flask gestreamt, inklusive HTTP-Bytebereichen für Videos. Die Dateien bleiben
+privat. Es werden keine öffentlichen Freigabelinks erzeugt.
+`EXPLORER_MAX_UPLOAD_MB` begrenzt die Dateigröße (Standard 20 MiB).
+Bei höheren Werten auch das Proxy-Limit und den Speicherbedarf der
+Multipart-Validierung berücksichtigen. `EXPLORER_EXTENSIONS` schränkt die
+unterstützten Formate ein. Office-Dateien und ZIP werden nur zum Download
+angeboten. Die Formatprüfung ist kein Virenscan.
+
+### Lokaler Import aus dem geschützten Stiftungsbereich
+
+Bei laufendem Entwicklungsstack mit SeaweedFS öffnet der folgende Befehl
+ein separates Edge-Fenster auf dem lokalen Rechner. Voraussetzung sind
+die installierten Frontend-Abhängigkeiten und genau ein aktiver Systemadmin.
+
+```sh
+cd frontend
+npm run import:intern
+```
+
+Nur auf der HTTPS-Anmeldeseite von `doebrich-stiftung.de` anmelden.
+Kein Passwort in die Shell, eine Konfigurationsdatei oder einen Chat eingeben.
+Die Anmeldung erfolgt in einem temporären Browserkontext. Das Skript exportiert
+keine Cookies. Nach erfolgreicher Anmeldung liest es die Verzeichnislinks,
+holt Dateien von der Stiftungsdomain und übergibt Ordnernamen, Dateinamen und
+Dateiinhalte per Standardeingabe an den lokalen Backend-Container.
+Die Ausgabe enthält nur Status und Zähler. Das Fenster schließt nach dem Lauf.
+
+Der Ordner **Intern** erbt keine Freigaben. Der Import wird dem lokalen
+Systemadmin zugeordnet und überschreibt keine vorhandenen Dateien. Ein
+erneuter Lauf vergleicht gleichnamige Dateien und überspringt identische
+Inhalte. Abweichende Inhalte und bereits freigegebene Zielordner werden
+als Konflikte gezählt. Format- und Größenlimits des Explorers gelten auch hier.
+Bei einem Abbruch bleiben bereits erfolgreich importierte Dateien erhalten.
+Mit `npm run import:intern -- --missing-only` werden bei einem Nachlauf nur
+noch fehlende Dateien heruntergeladen. Dieser Modus überspringt vorhandene
+Dateipfade ohne Inhaltsvergleich. Eine neue Anmeldung ist erforderlich.
+
+Ist **Intern** bereits freigegeben, prüfe zuerst die Zugriffsrechte des Ordners.
+Sollen neue Dateien diese Freigabe übernehmen, ergänze beim Nachlauf
+`--shared-revision=<Revision>` mit der geprüften Ordnerrevision aus der
+Explorer-API. Der Import ändert keine Berechtigungen. Ändert sich die Revision
+während des Laufs, stoppt er vor dem nächsten Schreibzugriff. Eigene Freigaben
+in Unterordnern bleiben ein Konflikt.
+
+Mit `npm run import:intern -- --review` lassen sich fehlende Pfade ohne
+Schreibzugriffe auf Datenbank und Bucket prüfen. Unter Windows enthält
+`%TEMP%\doebrich-intern-pruefung.txt` anschließend die betroffenen Pfade
+und Fehlergründe. Die Datei enthält vertrauliche Namen. Nach der Prüfung
+lokal löschen. Der nächste Prüflauf überschreibt sie.
+
+`npm run import:intern -- --repair --shared-revision=<Revision>` vergleicht
+bei abweichender Großschreibung die SHA-256-Prüfsummen und versucht, fehlende
+PDFs mit Lesefehlern neu zu schreiben. Der Import überspringt erkannte
+Signaturen und verschlüsselte Dokumente. Er prüft die Seiteninhaltsströme
+und wendet die normale Upload-Prüfung erneut an. Das ist kein visueller
+Vergleich. Vorhandene Dateien bleiben unverändert. Der vertrauliche Bericht
+liegt unter `%TEMP%\doebrich-intern-reparatur.txt`.
 
 Für Migrationen reicht PostgreSQL. Nach Einrichtung des Migrationsverzeichnisses
 führt der folgende Befehl vorhandene Migrationen aus.
@@ -371,6 +460,36 @@ erDiagram
         timestamp_with_time_zone end_date "nullable"
         varchar(255) location "nullable"
         integer thumbnail_id FK "nullable"
+    }
+    explorer_access {
+        integer id PK
+        varchar(36) node_id FK
+        integer user_id FK "nullable"
+        integer role_id FK "nullable"
+        json permissions
+    }
+    explorer_node {
+        varchar(36) id PK
+        varchar(36) parent_id FK "nullable"
+        varchar(255) name
+        boolean folder
+        boolean inherit
+        integer created_by FK "nullable"
+        timestamp_with_time_zone updated_at
+        timestamp_with_time_zone deleted_at "nullable"
+        integer revision
+    }
+    explorer_removal {
+        varchar(128) object_key PK
+    }
+    explorer_version {
+        integer id PK
+        varchar(36) node_id FK
+        varchar(128) object_key UK
+        varchar(128) mime_type
+        bigint size
+        integer uploaded_by FK
+        timestamp_with_time_zone created_at
     }
     foundation_news {
         integer publication_id PK, FK
@@ -543,6 +662,13 @@ erDiagram
     publication ||--o| church_information : "publication_id"
     publication ||--o| event : "publication_id"
     media |o..o{ event : "thumbnail_id"
+    explorer_node ||..o{ explorer_access : "node_id"
+    role |o..o{ explorer_access : "role_id"
+    user |o..o{ explorer_access : "user_id"
+    user |o..o{ explorer_node : "created_by"
+    explorer_node |o..o{ explorer_node : "parent_id"
+    explorer_node ||..o{ explorer_version : "node_id"
+    user ||..o{ explorer_version : "uploaded_by"
     publication ||--o| foundation_news : "publication_id"
     media |o..o{ foundation_news : "thumbnail_id"
     user ||..o{ media : "uploaded_by"

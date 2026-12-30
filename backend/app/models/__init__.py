@@ -21,8 +21,10 @@ from .ScholarshipProfile import ScholarshipProfile
 from .Country import Country
 from .Church import Church
 from .ScholarshipRecipient import ScholarshipRecipient
+from .Explorer import ExplorerNode, ExplorerAccess, ExplorerVersion, ExplorerRemoval
 
 __all__ = [
+    "ExplorerNode", "ExplorerAccess", "ExplorerVersion", "ExplorerRemoval",
     "Role", "User", "UserSession", "LoginRateLimit", "AuditLog", "Media",
     "Language", "Publication", "PublicationStatus", "PublicationTranslation", "PublicationRevision",
     "FoundationNews", "News", "TravelReport", "YearlyReport", "Event", "Revista", "Page",

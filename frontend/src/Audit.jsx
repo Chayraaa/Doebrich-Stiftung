@@ -4,6 +4,10 @@ import { actions, date, groups, t, useData } from './core'
 import { Load, Pager, SearchBox } from './ui'
 export default function Audit() {
   const events = {
+    ...Object.fromEntries(['upload', 'overwrite', 'copy', 'create_folder', 'move', 'delete', 'rename',
+      'purge', 'restore', 'download'].map(key => ['explorer.' + key, groups.explorer + ' · ' + actions[key]])),
+    'explorer.access': t('Ordnerfreigaben geändert', 'Folder access changed'),
+    'explorer.preview': t('Dateivorschau geöffnet', 'File preview opened'),
     'church.created': t('Kirche angelegt', 'Church created'),
     'church.updated': t('Kirche geändert', 'Church updated'),
     'church.deleted': t('Kirche gelöscht', 'Church deleted'),

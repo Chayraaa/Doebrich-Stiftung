@@ -3,6 +3,180 @@ info:
   title: Doebrich-Stiftung API
   version: 0.1.0
 paths:
+  /api/explorer:
+    get:
+      description: Visible directory snapshot with effective actions. Requires explorer.read.
+      responses:
+        '200':
+          description: Visible items including directly shared folders and trash
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  extensions: {type: array, items: {type: string}}
+                  max_mb: {type: integer}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string}
+                        name: {type: string}
+                        parent_id: {type: string, nullable: true}
+                        folder: {type: boolean}
+                        deleted: {type: boolean}
+                        size: {type: integer, nullable: true}
+                        mime_type: {type: string, nullable: true}
+                        updated_at: {type: string}
+                        permissions: {type: array, items: {type: string}}
+        '400': {description: Invalid input}
+        '401': {description: Login required}
+        '403': {description: Access denied}
+        '404': {description: Not visible}
+        '409': {description: Conflict}
+        '503': {description: Storage unavailable}
+  /api/explorer/{ident}/folders:
+    parameters:
+      - {name: ident, in: path, required: true, schema: {type: string, pattern: '^(root|[a-f0-9-]{36})$'}}
+    post:
+      parameters:
+        - {$ref: '#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 255}
+      responses:
+        '201': {description: Folder created}
+        '400': {description: Invalid input}
+        '401': {description: Login required}
+        '403': {description: Access denied}
+        '404': {description: Not visible}
+        '409': {description: Conflict}
+        '503': {description: Storage unavailable}
+  /api/explorer/{ident}/upload:
+    parameters:
+      - {name: ident, in: path, required: true, schema: {type: string, pattern: '^(root|[a-f0-9-]{36})$'}}
+    post:
+      description: Upload to a folder or replace a file with a new revision.
+      parameters:
+        - {$ref: '#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              additionalProperties: false
+              properties:
+                file: {type: string, format: binary}
+      responses:
+        '201': {description: File stored}
+        '413': {description: Too large}
+        '415': {description: Unsupported format}
+        '400': {description: Invalid input}
+        '401': {description: Login required}
+        '403': {description: Access denied}
+        '404': {description: Not visible}
+        '409': {description: Conflict}
+        '503': {description: Storage unavailable}
+  /api/explorer/actions:
+    post:
+      parameters:
+        - {$ref: '#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [ids, action]
+              properties:
+                ids: {type: array, minItems: 1, maxItems: 100, uniqueItems: true, items: {type: string, pattern: '^(root|[a-f0-9-]{36})$'}}
+                action: {type: string, enum: [rename, move, copy, delete, restore, purge]}
+                name: {type: string, minLength: 1, maxLength: 255}
+                destination: {type: string, pattern: '^(root|[a-f0-9-]{36})$'}
+      responses:
+        '204': {description: Operation completed}
+        '400': {description: Invalid input}
+        '401': {description: Login required}
+        '403': {description: Access denied}
+        '404': {description: Not visible}
+        '409': {description: Conflict}
+        '503': {description: Storage unavailable}
+  /api/explorer/{ident}/access:
+    parameters:
+      - {name: ident, in: path, required: true, schema: {type: string, pattern: '^(root|[a-f0-9-]{36})$'}}
+    get:
+      responses:
+        '200': {description: Direct grants and delegable actions}
+        '400': {description: Invalid input}
+        '401': {description: Login required}
+        '403': {description: Access denied}
+        '404': {description: Not visible}
+        '409': {description: Conflict}
+        '503': {description: Storage unavailable}
+    put:
+      parameters:
+        - {$ref: '#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [inherit, revision, rules]
+              properties:
+                inherit: {type: boolean}
+                revision: {type: integer, minimum: 1}
+                rules:
+                  type: array
+                  maxItems: 500
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [permissions]
+                    properties:
+                      user_id: {type: integer, minimum: 1, maximum: 2147483647, nullable: true}
+                      role_id: {type: integer, minimum: 1, maximum: 2147483647, nullable: true}
+                      permissions:
+                        type: array
+                        uniqueItems: true
+                        minItems: 1
+                        items: {type: string, enum: [read, download, upload, create_folder, rename, move, copy, overwrite, delete, restore, purge, manage_permissions]}
+      responses:
+        '204': {description: Folder permissions replaced}
+        '400': {description: Invalid input}
+        '401': {description: Login required}
+        '403': {description: Access denied}
+        '404': {description: Not visible}
+        '409': {description: Conflict}
+        '503': {description: Storage unavailable}
+  /api/explorer/{ident}/content:
+    parameters:
+      - {name: ident, in: path, required: true, schema: {type: string, pattern: '^(root|[a-f0-9-]{36})$'}}
+    get:
+      parameters:
+        - {name: preview, in: query, schema: {type: boolean}}
+      responses:
+        '200': {description: File content}
+        '206': {description: Byte range}
+        '416': {description: Invalid byte range}
+        '400': {description: Invalid input}
+        '401': {description: Login required}
+        '403': {description: Access denied}
+        '404': {description: Not visible}
+        '409': {description: Conflict}
+        '503': {description: Storage unavailable}
   /api/roles/{role_id}/permissions:
     patch:
       parameters:

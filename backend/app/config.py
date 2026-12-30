@@ -30,6 +30,8 @@ class Config:
     S3_PUBLIC_ENDPOINT_URL = os.getenv("S3_PUBLIC_ENDPOINT_URL")
     S3_PRESIGNED_URL_TTL_SECONDS = int(os.getenv("S3_PRESIGNED_URL_TTL_SECONDS", "900"))
     MEDIA_MAX_UPLOAD_MB = int(os.getenv("MEDIA_MAX_UPLOAD_MB", "20"))
+    EXPLORER_MAX_UPLOAD_MB = int(os.getenv("EXPLORER_MAX_UPLOAD_MB", "20"))
+    EXPLORER_EXTENSIONS = os.getenv("EXPLORER_EXTENSIONS", "jpg,jpeg,png,webp,pdf,mp4,txt,csv,docx,xlsx,pptx,zip")
     S3_ACCESS_KEY = os.getenv("S3_ACCESS_KEY")
     S3_SECRET_KEY = os.getenv("S3_SECRET_KEY")
     S3_MEDIA_BUCKET = os.getenv("S3_MEDIA_BUCKET") or os.getenv("S3_BUCKET")

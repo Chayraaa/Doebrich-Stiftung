@@ -7,6 +7,7 @@ from ..models import AuditLog, Church, ScholarshipRecipient, User
 from ..permissions import Permission
 from ..security import requires
 from ..services.users import can_list_users
+from ..services.explorer import Directory
 
 audit = Blueprint("audit", __name__)
 
@@ -95,4 +96,11 @@ def entries():
             for item, ident in zip(records, ids):
                 if ident in names:
                     item["record_name"] = names[ident]
+    explorer = [item for item in items if item["action"].startswith("explorer.")]
+    if explorer and current_user.has_permission(Permission.EXPLORER_READ):
+        names = {node["id"]: node["name"] for node in Directory().listing()}
+        for item in explorer:
+            ident = item["action"].partition(":")[2]
+            if ident in names:
+                item["record_name"] = names[ident]
     return {"items": items, "total": total}, 200, {"Cache-Control": "no-store"}

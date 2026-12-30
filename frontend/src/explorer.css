@@ -1,0 +1,232 @@
+.drive button:not([data-slot]),
+.drive-menu > button,
+.drive-access button[aria-expanded]:not([data-slot]) {
+  border: 0;
+  justify-content: flex-start;
+  background: transparent;
+  text-align: left;
+}
+.drive button.drive-item {
+  padding: 0;
+}
+.drive-path button:not([data-slot]) {
+  padding: .5rem;
+}
+.drive header,
+.drive-tools,
+.drive-path,
+.drive-hint,
+.drive-bin,
+.drive-tree button,
+.drive-item,
+.drive-menu > * {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+}
+.drive header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 1.75rem;
+}
+.drive header .row,
+.drive-path {
+  flex-wrap: wrap;
+}
+.drive-layout {
+  display: grid;
+  grid-template-columns: minmax(12rem, 22%) minmax(0, 1fr);
+  gap: clamp(1rem, 3vw, 3rem);
+}
+.drive-sidebar {
+  border-right: 1px solid var(--border);
+  padding-right: 1rem;
+}
+.drive-tree {
+  overflow: auto;
+  max-height: 65vh;
+}
+.drive-tree button,
+.drive-bin,
+.drive-menu > * {
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.65rem;
+  width: 100%;
+  transition: background 0.15s;
+  text-align: left;
+}
+.drive-tree svg,
+.drive-item svg,
+.drive-bin svg {
+  flex-shrink: 0;
+  width: 1.2rem;
+  height: 1.2rem;
+}
+.drive-tree svg:first-child {
+  width: 0.9rem;
+  transition: transform 0.15s;
+}
+.drive-bin {
+  margin-top: 1rem;
+}
+.drive button[aria-current='page'],
+.drive-tree button:hover,
+.drive-bin:hover,
+.drive-menu > *:hover,
+.drive-row[data-selected='true'] {
+  background: var(--wash);
+  color: var(--accent);
+}
+.drive-content {
+  min-height: 26rem;
+  border-radius: 0.9rem;
+  min-width: 0;
+}
+.drive [data-over='true'] {
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
+  background: var(--wash);
+}
+.drive-path {
+  min-height: 2.6rem;
+  overflow-wrap: anywhere;
+}
+.drive-path button:hover,
+.drive-folder {
+  color: var(--accent);
+}
+.drive-path .row:last-of-type {
+  font-weight: 600;
+}
+.drive-tools {
+  margin: 1rem 0 1.5rem;
+}
+.drive-tools .search {
+  flex: 1;
+  min-width: 7rem;
+}
+.drive-tools .choice-trigger {
+  max-width: 10rem;
+}
+.drive-row {
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr) 6rem 10rem 2.5rem;
+  gap: 0.9rem;
+  align-items: center;
+  padding: 0.65rem;
+  border-radius: 0.7rem;
+  transition: background 0.15s;
+}
+.drive-row:not(.drive-labels):hover {
+  background: var(--wash);
+}
+.drive-labels,
+.drive-hint {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.drive-item {
+  font-weight: 500;
+  min-height: 2.5rem;
+  text-align: left;
+}
+.drive-item svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.drive-hint {
+  border: 1px dashed var(--border);
+  border-radius: 0.7rem;
+  margin-top: 1rem;
+  justify-content: center;
+  padding: 1rem;
+}
+.drive-grid {
+  display: grid;
+  gap: 0.85rem;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+}
+.drive-grid .drive-row {
+  grid-template-columns: 1fr 2.5rem;
+  border: 1px solid var(--border);
+  gap: 0.45rem;
+}
+.drive-grid .drive-row > button:last-child {
+  grid-row: 1;
+  grid-column: 2;
+}
+.drive-grid .drive-item,
+.drive-grid small {
+  grid-column: 1/-1;
+  text-align: center;
+  flex-direction: column;
+  align-items: center;
+}
+.drive-grid .drive-item svg {
+  width: 2.6rem;
+  height: 2.6rem;
+}
+.drive-grid .drive-item span {
+  max-width: 100%;
+}
+.drive-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.9rem;
+  padding: 4rem 1rem;
+  color: var(--muted);
+}
+.drive-empty svg {
+  width: 3rem;
+  height: 3rem;
+  stroke-width: 1.25;
+}
+.drive-access .check {
+  font-size: 0.92rem;
+}
+.drive-menu {
+  display: grid;
+  gap: 0.3rem;
+}
+.drive-menu > * {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1100px) {
+  .drive-row {
+    grid-template-columns: 1rem minmax(0, 1fr) 5rem 2.5rem;
+    gap: 0.5rem;
+  }
+  .drive-row > :nth-child(4) {
+    display: none;
+  }
+}
+@media (max-width: 850px) {
+  .drive-layout {
+    display: block;
+  }
+  .drive-sidebar {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+    padding: 0 0 0.7rem;
+    margin-bottom: 0.75rem;
+  }
+  .drive-tree {
+    max-height: 10rem;
+  }
+  .drive-bin {
+    margin: 0;
+  }
+  .drive-tools {
+    flex-wrap: wrap;
+  }
+  .drive-tools .search {
+    flex-basis: 100%;
+  }
+  .drive-row {
+    grid-template-columns: 1rem minmax(0, 1fr) 2.5rem;
+  }
+  .drive-row > :nth-child(3) {
+    display: none;
+  }
+}

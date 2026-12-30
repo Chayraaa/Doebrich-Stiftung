@@ -40,6 +40,7 @@ function updateLabels() {
     roles: t('Rollen', 'Roles'),
     users: t('Benutzer', 'Users'),
     media: t('Medien', 'Media'),
+    explorer: t('Dateien', 'Files'),
     audit: t('Aktivitätsprotokoll', 'Audit log'),
   }
   actions = {
@@ -50,6 +51,16 @@ function updateLabels() {
     publish: t('Veröffentlichen', 'Publish'),
     assign_role: t('Rollen zuweisen', 'Assign roles'),
     manage_permissions: t('Rechte verwalten', 'Manage permissions'),
+    full_access: t('Vollzugriff auf alle Ordner', 'Full access to all folders'),
+    upload: t('Hochladen', 'Upload'),
+    download: t('Öffnen und herunterladen', 'Open and download'),
+    create_folder: t('Ordner erstellen', 'Create folder'),
+    move: t('Verschieben', 'Move'),
+    copy: t('Kopieren', 'Copy'),
+    overwrite: t('Datei ersetzen', 'Replace file'),
+    rename: t('Umbenennen', 'Rename'),
+    restore: t('Wiederherstellen', 'Restore'),
+    purge: t('Endgültig löschen', 'Delete permanently'),
     reset_password: t('Passwort zurücksetzen', 'Reset password'),
   }
   statuses = {
@@ -92,6 +103,12 @@ export async function api(path, method = 'GET', data) {
       429: t('Zu viele Versuche. Bitte später erneut versuchen.', 'Too many attempts. Try again later.'),
     }
     const messages = {
+      name_taken: t('Dieser Name ist im Zielordner bereits vergeben.', 'Name already in use in this folder.'),
+      acl_changed: t('Freigaben wurden geändert. Bitte erneut öffnen.', 'Access changed. Please reopen.'),
+      file_extension: t('Die Dateiendung muss gleich bleiben.', 'Keep the original file extension.'),
+      invalid_destination: t('Ungültiger Zielordner.', 'Invalid destination folder.'),
+      invalid_name: t('Ungültiger Name.', 'Invalid name.'),
+      too_deep: t('Maximale Ordnertiefe erreicht.', 'Folder depth limit reached.'),
       'Username or email already exists': t(
         'Benutzername oder E-Mail ist bereits vergeben.',
         'Username or email is already in use.',

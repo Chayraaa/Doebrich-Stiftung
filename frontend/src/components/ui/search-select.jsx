@@ -16,6 +16,7 @@ export function SearchSelect({
   searchLabel,
   empty,
   required,
+  container,
 }) {
   const [open, setOpen] = useState(false)
   const [query, search] = useState('')
@@ -68,7 +69,7 @@ export function SearchSelect({
           }}
         />
       )}
-      <Popover.Portal>
+      <Popover.Portal container={container}>
         <Popover.Content
           className="choice-menu searchable-menu"
           sideOffset={6}
