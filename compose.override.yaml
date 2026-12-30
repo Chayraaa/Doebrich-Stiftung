@@ -28,6 +28,7 @@ services:
       target: development
     volumes:
       - ./backend:/app
+      - ./README.md:/README.md:ro
   frontend:
     environment:
       API_TARGET: http://backend:5000

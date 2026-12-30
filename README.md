@@ -1,5 +1,7 @@
 # Doebrich-Stiftung
 
+[Datenbankmodell](#datenbankmodell) · [Geplantes CMS](#geplantes-cms)
+
 ## Entwicklung
 
 Für einen neuen Checkout .env.example nach .env kopieren und POSTGRES_PASSWORD,
@@ -153,3 +155,310 @@ docker compose -f compose.yaml up -d --build
 
 Beide HTTP-Ports sind an localhost gebunden. Für externen Zugriff einen Reverse Proxy
 mit TLS einrichten. Die Datenbank veröffentlicht in dieser Konfiguration keinen Port.
+
+## Datenbankmodell
+
+### Implementiertes Schema
+
+Der folgende Abschnitt bildet die registrierten SQLAlchemy-Modelle einschließlich
+der Felder aus Flask-Security ab. PK bezeichnet Primärschlüssel, FK Fremdschlüssel
+und UK einzelne eindeutige Spalten. „nullable“ erlaubt NULL. Zwei Verbindungen
+zum Audit-Log unterscheiden die handelnde Person vom betroffenen Konto.
+Die Anmeldeversuche sind ohne Fremdschlüssel zum Benutzer gespeichert.
+
+<!-- schema:start -->
+```mermaid
+erDiagram
+    audit_logs {
+        integer id PK
+        integer actor_user_id FK
+        integer target_user_id FK
+        varchar(64) action
+        timestamp_with_time_zone created_at
+    }
+    login_rate_limits {
+        varchar(64) key_hash PK
+        varchar(16) scope
+        integer attempts
+        timestamp_with_time_zone expires_at
+    }
+    role {
+        integer id PK
+        varchar(80) name UK
+        varchar(255) description "nullable"
+        text permissions "nullable"
+        timestamp_without_time_zone update_datetime
+    }
+    roles_users {
+        integer user_id FK "nullable"
+        integer role_id FK "nullable"
+    }
+    user {
+        integer id PK
+        boolean must_change_password
+        timestamp_with_time_zone password_changed_at "nullable"
+        varchar(64) fs_webauthn_user_handle UK "nullable"
+        text mf_recovery_codes "nullable"
+        varchar(255) password "nullable"
+        varchar(128) us_phone_number UK "nullable"
+        varchar(255) username UK "nullable"
+        text us_totp_secrets "nullable"
+        varchar(255) email UK
+        boolean active
+        varchar(64) fs_uniquifier UK
+        timestamp_without_time_zone confirmed_at "nullable"
+        timestamp_without_time_zone last_login_at "nullable"
+        timestamp_without_time_zone current_login_at "nullable"
+        varchar(64) last_login_ip "nullable"
+        varchar(64) current_login_ip "nullable"
+        integer login_count "nullable"
+        varchar(64) tf_primary_method "nullable"
+        varchar(255) tf_totp_secret "nullable"
+        varchar(128) tf_phone_number "nullable"
+        timestamp_without_time_zone create_datetime
+        timestamp_without_time_zone update_datetime
+    }
+    user_sessions {
+        uuid id PK
+        integer user_id FK
+        varchar(64) token_hash UK
+        timestamp_with_time_zone created_at
+        timestamp_with_time_zone last_activity
+        timestamp_with_time_zone expires_at
+        timestamp_with_time_zone revoked_at "nullable"
+    }
+    user ||..o{ audit_logs : "actor_user_id"
+    user ||..o{ audit_logs : "target_user_id"
+    role |o..o{ roles_users : "role_id"
+    user |o..o{ roles_users : "user_id"
+    user ||..o{ user_sessions : "user_id"
+```
+<!-- schema:end -->
+
+### Diagramm aktualisieren
+
+Nach Änderungen an den Modellen neue Modelle in `backend/app/models/__init__.py`
+importieren und im Projektverzeichnis mit der Python-Umgebung des Backends ausführen.
+
+```sh
+python backend/schema_diagram.py
+```
+
+Der Generator ersetzt nur den markierten Abschnitt. Der Test
+`backend/tests/test_schema_diagram.py` meldet Abweichungen beim nächsten
+pytest-Lauf. Die Prüfung benötigt keine laufende Datenbank. Den CMS-Entwurf
+bei fachlichen Änderungen separat aktualisieren und umgesetzte Teile abgleichen.
+
+## Geplantes CMS
+
+Diese Entwürfe folgen dem [Referenzchat](https://chatgpt.com/share/6b34a39c-b068-83eb-aaeb-3e0d1d5a486e).
+Sie sind noch keine Migrationen. Wiederholte Tabellen zeigen jeweils nur die
+für den Ausschnitt benötigten Felder. `user` ist das bestehende Benutzerkonto.
+Vor- und Nachname sind geplante Ergänzungen.
+
+### Redaktion, Übersetzungen und Versionen
+
+Eine Veröffentlichung bündelt Autor, Status und Zeitangaben. Titel, URL-Slug
+und Tiptap-Inhalt gehören zur Sprachversion. Jede Sprachversion hat eine
+eigene Historie. JSONB bleibt die Quelle für den Editor. Ein zusätzlicher
+HTML-Cache ist eine offene Option.
+
+```mermaid
+erDiagram
+    user {
+        int id PK
+        string first_name
+        string last_name
+    }
+    Publication {
+        int id PK
+        int author_id FK
+        enum status
+        datetime created_at
+        datetime updated_at
+        datetime published_at
+    }
+    PublicationTranslation {
+        int id PK
+        int publication_id FK
+        string language
+        string title
+        string slug
+        jsonb content
+    }
+    PublicationRevision {
+        int id PK
+        int translation_id FK
+        int author_id FK
+        string title
+        jsonb content
+        datetime created_at
+    }
+    user ||..o{ Publication : erstellt
+    user ||..o{ PublicationRevision : bearbeitet
+    Publication ||..o{ PublicationTranslation : hat
+    PublicationTranslation ||..o{ PublicationRevision : versioniert
+```
+
+### Veröffentlichungsarten
+
+Jede Veröffentlichung gehört fachlich zu genau einer der neun Untertabellen.
+Deren `publication_id` ist zugleich Primär- und Fremdschlüssel. Ein eigenes
+Typfeld entfällt. Die einzelnen Beziehungen erlauben jeweils null oder einen
+Eintrag. Die Exklusivität über alle Untertabellen hinweg soll die Anwendung
+beim Speichern in einer Transaktion sicherstellen.
+
+```mermaid
+erDiagram
+    Publication {
+        int id PK
+    }
+    FoundationNews {
+        int publication_id PK, FK
+        int thumbnail_id FK
+    }
+    Publication ||--o| FoundationNews : spezialisiert
+    News {
+        int publication_id PK, FK
+        int thumbnail_id FK
+    }
+    Publication ||--o| News : spezialisiert
+    TravelReport {
+        int publication_id PK, FK
+        date travel_start
+        date travel_end
+    }
+    Publication ||--o| TravelReport : spezialisiert
+    YearlyReport {
+        int publication_id PK, FK
+        int year UK
+    }
+    Publication ||--o| YearlyReport : spezialisiert
+    Event {
+        int publication_id PK, FK
+        int thumbnail_id FK
+        datetime start_date
+        datetime end_date
+        string location
+    }
+    Publication ||--o| Event : spezialisiert
+    Revista {
+        int publication_id PK, FK
+        int issue_number UK
+        int release_year
+    }
+    Publication ||--o| Revista : spezialisiert
+    Page {
+        int publication_id PK, FK
+        string identifier UK
+    }
+    Publication ||--o| Page : spezialisiert
+    ChurchInformation {
+        int publication_id PK, FK
+        int church_id FK
+    }
+    Publication ||--o| ChurchInformation : spezialisiert
+    ScholarshipProfile {
+        int publication_id PK, FK
+        int recipient_id FK, UK
+    }
+    Publication ||--o| ScholarshipProfile : spezialisiert
+    Media ||..o{ FoundationNews : Vorschaubild
+    Media ||..o{ News : Vorschaubild
+    Media ||..o{ Event : Vorschaubild
+```
+
+### Länder, Partnerkirchen und Stipendien
+
+Nachrichten und Reiseberichte können mehrere Länder betreffen. Die
+Länderzuordnung verweist jeweils auf die konkrete Veröffentlichungsart.
+Der Förderzeitraum bestimmt, ob eine Person aktuell oder ehemals gefördert wird.
+
+```mermaid
+erDiagram
+    Country {
+        int id PK
+        string name
+        string iso_code UK
+    }
+    Church {
+        int id PK
+        int country_id FK
+        int logo_id FK
+        string name
+        string abbreviation
+    }
+    ScholarshipRecipient {
+        int id PK
+        int country_id FK
+        int profile_picture_id FK
+        string first_name
+        string last_name
+        date scholarship_start
+        date scholarship_end
+    }
+    NewsCountry {
+        int publication_id PK, FK
+        int country_id PK, FK
+    }
+    TravelReportCountry {
+        int publication_id PK, FK
+        int country_id PK, FK
+    }
+    Country ||..o{ Church : Standort
+    Country ||..o{ ScholarshipRecipient : Herkunft
+    Church ||..o{ ChurchInformation : hat
+    ScholarshipRecipient ||..o| ScholarshipProfile : hat
+    Country ||--o{ NewsCountry : betrifft
+    News ||--o{ NewsCountry : betrifft
+    Country ||--o{ TravelReportCountry : betrifft
+    TravelReport ||--o{ TravelReportCountry : betrifft
+    Media ||..o{ Church : Logo
+    Media ||..o{ ScholarshipRecipient : Profilbild
+```
+
+### Medien, Satzungen und Startseite
+
+Dateien liegen im S3-Speicher. PostgreSQL verwaltet Metadaten und Verweise.
+Über `usage_type` kann dieselbe Datei in einer Übersetzung eingebettet und
+zugleich als Download angeboten werden. Die Startseitengalerie
+(`HomepageSlide`) ist ein optionaler Vorschlag aus dem Referenzchat.
+
+```mermaid
+erDiagram
+    Media {
+        int id PK
+        int uploaded_by FK
+        string object_key UK
+        string original_filename
+        string mime_type
+        bigint size
+        int width
+        int height
+        string alt_text
+        string copyright
+        datetime created_at
+    }
+    TranslationMedia {
+        int translation_id PK, FK
+        int media_id PK, FK
+        enum usage_type PK
+        int sort_order
+    }
+    Statute {
+        int id PK
+        int media_id FK
+        date effective_date
+    }
+    HomepageSlide {
+        int id PK
+        int media_id FK
+        int sort_order
+        boolean active
+    }
+    user ||..o{ Media : hochgeladen
+    PublicationTranslation ||--o{ TranslationMedia : verwendet
+    Media ||--o{ TranslationMedia : eingebunden
+    Media ||..o{ Statute : Dokument
+    Media ||..o{ HomepageSlide : Bild
+```
