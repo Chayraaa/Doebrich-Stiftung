@@ -6,6 +6,7 @@ from .security import init_security
 from .extensions import db, migrate
 from .validation import init_validation
 from .routes.main import main
+from .routes.media import media
 from .routes.auth import auth
 from .routes.users import users
 from .routes.roles import roles
@@ -19,6 +20,7 @@ def create_app(config=None):
     app.config.update(config or {})
     db.init_app(app)
     migrate.init_app(app, db)
+    app.register_blueprint(media)
     init_security(app)
     init_validation(app)
     app.cli.add_command(cli.admin)

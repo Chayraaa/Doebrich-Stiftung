@@ -27,6 +27,9 @@ class Config:
     PERMANENT_SESSION_LIFETIME = timedelta(hours=int(os.getenv("SESSION_ABSOLUTE_TIMEOUT_HOURS", "12")))
 
     S3_ENDPOINT_URL = os.getenv("S3_ENDPOINT_URL")
+    S3_PUBLIC_ENDPOINT_URL = os.getenv("S3_PUBLIC_ENDPOINT_URL")
+    S3_PRESIGNED_URL_TTL_SECONDS = int(os.getenv("S3_PRESIGNED_URL_TTL_SECONDS", "900"))
+    MEDIA_MAX_UPLOAD_MB = int(os.getenv("MEDIA_MAX_UPLOAD_MB", "20"))
     S3_ACCESS_KEY = os.getenv("S3_ACCESS_KEY")
     S3_SECRET_KEY = os.getenv("S3_SECRET_KEY")
     S3_MEDIA_BUCKET = os.getenv("S3_MEDIA_BUCKET") or os.getenv("S3_BUCKET")

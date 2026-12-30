@@ -3,6 +3,154 @@ info:
   title: Doebrich-Stiftung API
   version: 0.1.0
 paths:
+  /api/media:
+    get:
+      description: Requires media.read
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+        - {name: offset, in: query, schema: {type: integer, minimum: 0, maximum: 2147483647, default: 0}}
+      responses:
+        '200':
+          description: Media metadata
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Media'}}
+        '400': {description: Invalid request}
+        '401': {description: Login required}
+        '403': {description: Forbidden}
+        '404': {description: Media not found}
+        '503': {description: Storage unavailable}
+    post:
+      description: Requires media.create
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+                alt_text: {type: string, maxLength: 2000, nullable: true}
+                copyright: {type: string, maxLength: 1000, nullable: true}
+      responses:
+        '201':
+          description: Media metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Media'
+        '400': {description: Invalid request}
+        '401': {description: Login required}
+        '403': {description: Forbidden}
+        '404': {description: Media not found}
+        '503': {description: Storage unavailable}
+        '413': {description: Upload too large}
+        '415': {description: Invalid or unsupported file}
+  /api/media/{media_id}:
+    get:
+      description: Requires media.read
+      parameters:
+        - $ref: '#/components/parameters/MediaId'
+      responses:
+        '200':
+          description: Media metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Media'
+        '400': {description: Invalid request}
+        '401': {description: Login required}
+        '403': {description: Forbidden}
+        '404': {description: Media not found}
+        '503': {description: Storage unavailable}
+    patch:
+      description: Requires media.update
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/MediaId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                alt_text: {type: string, maxLength: 2000, nullable: true}
+                copyright: {type: string, maxLength: 1000, nullable: true}
+      responses:
+        '200':
+          description: Media metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Media'
+        '400': {description: Invalid request}
+        '401': {description: Login required}
+        '403': {description: Forbidden}
+        '404': {description: Media not found}
+        '503': {description: Storage unavailable}
+    delete:
+      description: Requires media.delete
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/MediaId'
+      responses:
+        '204':
+          description: Deleted
+        '400': {description: Invalid request}
+        '401': {description: Login required}
+        '403': {description: Forbidden}
+        '404': {description: Media not found}
+        '503': {description: Storage unavailable}
+  /api/media/{media_id}/preview:
+    get:
+      description: Requires media.read
+      parameters:
+        - $ref: '#/components/parameters/MediaId'
+      responses:
+        '302':
+          description: Temporary redirect to a signed object URL
+        '400': {description: Invalid request}
+        '401': {description: Login required}
+        '403': {description: Forbidden}
+        '404': {description: Media not found}
+        '503': {description: Storage unavailable}
+  /media/{media_id}:
+    get:
+      description: Requires media.read
+      parameters:
+        - $ref: '#/components/parameters/MediaId'
+      responses:
+        '302':
+          description: Temporary redirect to a signed object URL
+        '400': {description: Invalid request}
+        '401': {description: Login required}
+        '403': {description: Forbidden}
+        '404': {description: Media not found}
+        '503': {description: Storage unavailable}
+  /media/{media_id}/download:
+    get:
+      description: Requires media.read
+      parameters:
+        - $ref: '#/components/parameters/MediaId'
+      responses:
+        '302':
+          description: Temporary redirect to a signed object URL
+        '400': {description: Invalid request}
+        '401': {description: Login required}
+        '403': {description: Forbidden}
+        '404': {description: Media not found}
+        '503': {description: Storage unavailable}
   /api/role-assignments:
     get:
       description: Requires users.assign_role. Protected accounts cannot be changed.
@@ -395,12 +543,38 @@ components:
                   initial_password: {type: string, readOnly: true}
                   initial_password_ttl_hours: {type: integer, minimum: 1, readOnly: true}
   parameters:
+    MediaId:
+      name: media_id
+      in: path
+      required: true
+      schema: {type: integer, minimum: 1, maximum: 2147483647}
     Csrf:
       name: X-CSRF-Token
       in: header
       required: true
       schema: {type: string}
   schemas:
+    Media:
+      type: object
+      required: [id, uploaded_by, original_filename, mime_type, size, width, height, alt_text, copyright, created_at, urls]
+      properties:
+        id: {type: integer}
+        uploaded_by: {type: integer}
+        original_filename: {type: string}
+        mime_type: {type: string}
+        size: {type: integer, format: int64}
+        width: {type: integer, nullable: true}
+        height: {type: integer, nullable: true}
+        alt_text: {type: string, nullable: true}
+        copyright: {type: string, nullable: true}
+        created_at: {type: string, format: date-time}
+        urls:
+          type: object
+          required: [content, preview, download]
+          properties:
+            content: {type: string}
+            preview: {type: string}
+            download: {type: string}
     UserSummary:
       type: object
       additionalProperties: false

@@ -1,0 +1,127 @@
+from io import BytesIO
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+from moto import mock_aws
+from PIL import Image
+from pypdf import PdfWriter
+
+from app.extensions import db
+from app.models import Role
+from app.services.storage import get_media_bucket, get_explorer_bucket
+from .test_auth import admin, login
+
+
+def image():
+    stream = BytesIO()
+    Image.new("RGB", (4, 3)).save(stream, "PNG")
+    return stream.getvalue()
+
+
+@pytest.fixture
+def api(admin):
+    app = admin.application
+    app.config.update(S3_ENDPOINT_URL="https://s3.amazonaws.com", S3_PUBLIC_ENDPOINT_URL=None,
+                      S3_MEDIA_BUCKET="test-media", S3_EXPLORER_BUCKET="test-explorer",
+                      S3_ACCESS_KEY="testing", S3_SECRET_KEY="testing", S3_REGION="us-east-1",
+                      S3_PRESIGNED_URL_TTL_SECONDS=90)
+    with mock_aws():
+        with app.app_context():
+            get_media_bucket().create()
+            get_explorer_bucket().create()
+        admin.environ_base["HTTP_X_CSRF_TOKEN"] = login(admin).json["csrf_token"]
+        yield admin
+
+
+def upload(api, **fields):
+    return api.post("/api/media", data={"file": (BytesIO(image()), "test.png"), **fields})
+
+
+def test_lifecycle(api):
+    response = upload(api, alt_text="Foto", copyright="Anna")
+    assert response.status_code == 201, response.json
+    item = response.json
+    assert (item["width"], item["height"], item["mime_type"]) == (4, 3, "image/png")
+    assert item["alt_text"] == "Foto" and "object_key" not in item
+    assert api.get("/api/media?limit=1").json["items"] == [item]
+    path = response.location
+    assert api.get(path).json == item
+    assert api.patch(path, json={"object_key": "test-explorer"}).status_code == 400
+    assert api.patch(path, json={"alt_text": "Neu"}).json["alt_text"] == "Neu"
+    for action, url in item["urls"].items():
+        result = api.get(url)
+        assert result.status_code == 302 and result.cache_control.no_store
+        parsed = urlsplit(result.location)
+        assert parsed.path.startswith("/test-media/media/")
+        query = parse_qs(parsed.query)
+        assert query["X-Amz-Expires"] == ["90"]
+        mode = "attachment" if action == "download" else "inline"
+        assert query["response-content-disposition"][0].startswith(mode)
+    assert api.delete(path).status_code == 204
+    assert api.get(path).status_code == 404
+    with api.application.app_context():
+        assert not list(get_media_bucket().objects.all())
+        assert not list(get_explorer_bucket().objects.all())
+
+
+def test_formats(api):
+    assert upload(api, file=(BytesIO(b"fake"), "test.jpg")).status_code == 415
+    assert upload(api, bucket="test-explorer").status_code == 400
+    pdf = BytesIO()
+    writer = PdfWriter()
+    writer.add_blank_page(width=100, height=100)
+    writer.write(pdf)
+    pdf.seek(0)
+    response = upload(api, file=(pdf, "report.pdf"))
+    assert response.status_code == 201
+    assert response.json["mime_type"] == "application/pdf"
+
+
+def test_media_permissions(api):
+    def grant(permission):
+        with api.application.app_context():
+            db.session.scalar(db.select(Role)).permissions = [permission]
+            db.session.commit()
+
+    grant("users.create")
+    assert upload(api).status_code == 403
+    grant("media.create")
+    item = upload(api).json
+    path = "/api/media/" + str(item["id"])
+    assert api.get(path).status_code == 403
+    for url in item["urls"].values():
+        assert api.get(url).status_code == 403
+    grant("media.read")
+    assert api.get(path).status_code == 200
+    assert api.patch(path, json={"alt_text": "x"}).status_code == 403
+    grant("media.update")
+    assert api.patch(path, json={"alt_text": "x"}).status_code == 200
+    assert api.delete(path).status_code == 403
+    grant("media.delete")
+    assert api.delete(path).status_code == 204
+
+
+def test_storage_failure_leaves_metadata_consistent(api):
+    path = upload(api).location
+    api.application.config["S3_ENDPOINT_URL"] = None
+    assert upload(api).status_code == 503
+    assert api.delete(path).status_code == 503
+    assert len(api.get("/api/media").json["items"]) == 1
+
+
+def test_upload_limits(api):
+    api.application.config["MEDIA_MAX_UPLOAD_MB"] = 1
+    assert upload(api, file=(BytesIO(b"x" * (1024**2 + 1)), "file.pdf")).status_code == 413
+    assert upload(api, file=(BytesIO(b"%PDF-1.4"), "broken.pdf")).status_code == 415
+    assert upload(api, file=(BytesIO(image()), "image.jpg")).status_code == 415
+    assert api.get("/api/media?limit=101").status_code == 400
+
+
+def test_explorer_object_is_not_accessible_via_media(api):
+    with api.application.app_context():
+        get_explorer_bucket().put_object(Key="private.pdf", Body=b"private")
+    assert upload(api, object_key="private.pdf").status_code == 400
+    assert api.get("/media/private.pdf").status_code == 404
+    assert api.get("/api/media").json["items"] == []
+    with api.application.app_context():
+        assert get_explorer_bucket().Object("private.pdf").get()["Body"].read() == b"private"

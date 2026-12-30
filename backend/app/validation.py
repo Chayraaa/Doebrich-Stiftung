@@ -28,7 +28,7 @@ def init_validation(app):
     @app.before_request
     def validate_request():
         rule = request.url_rule
-        if rule is None or not (rule.rule == "/api" or rule.rule.startswith("/api/")):
+        if rule is None or not (rule.rule == "/api" or rule.rule.startswith(("/api/", "/media/"))):
             return
         if request.method == "OPTIONS" and rule.provide_automatic_options:
             return

@@ -116,6 +116,57 @@ geschützt. Benutzer können ihre eigenen Rollen nicht zuweisen oder entfernen.
 Für Änderungen an einer Rolle müssen alle betroffenen Rechte selbst vorhanden
 sein. Entferne vor dem Löschen einer Rolle sämtliche Mitgliedschaften.
 
+## Medien im Editor
+
+Alle Medienrouten erfordern aktuell eine Sitzung. Die Rechte gelten für den
+gesamten Medienbestand, unabhängig vom Urheber. Der Explorer-Bucket wird von
+diesen Routen nicht verwendet und benötigt später eigene Berechtigungen.
+
+| Methode | Pfad | Recht |
+|---|---|---|
+| POST | /api/media | media.create |
+| GET | /api/media?limit=30&offset=0 | media.read |
+| GET | /api/media/{id} | media.read |
+| GET | /media/{id}, /api/media/{id}/preview, /media/{id}/download | media.read |
+| PATCH | /api/media/{id} | media.update |
+| DELETE | /api/media/{id} | media.delete |
+
+Der Editor kann eine Datei direkt nach Auswahl hochladen. Beispiel mit einem
+aktuellen CSRF-Token aus der Sitzung und einem Browser-File:
+
+```js
+const form = new FormData()
+form.append('file', file)
+form.append('alt_text', altText)
+const response = await fetch('/api/media', {
+  method: 'POST', headers: { 'X-CSRF-Token': csrfToken }, body: form
+})
+if (!response.ok) throw new Error('Upload fehlgeschlagen')
+const media = await response.json()
+const node = { type: 'image', attrs: { mediaId: media.id, alt: media.alt_text } }
+```
+
+Für Bilder `media.urls.preview` als Vorschau verwenden, für PDF-Dateien
+`media.urls.content` und für Downloads `media.urls.download`. Zum Anzeigen
+braucht der Redakteur zusätzlich media.read. Im Artikel nur die ID und lokale
+Darstellungsoptionen speichern. Die URLs liefern HTTP 302 zum privaten Objekt.
+Die signierte Zieladresse ist bis zum Ablauf auch ohne Sitzung nutzbar.
+Öffentliche Artikel benötigen später eine Prüfung der veröffentlichten Verwendung.
+
+PATCH akzeptiert `alt_text` und `copyright` als JSON, null entfernt einen Wert.
+Eine neue Datei erhält eine neue ID. DELETE löscht Datei und Datensatz.
+Solange die Artikelzuordnung fehlt, gibt es keine Prüfung auf Verwendung.
+
+Erlaubt sind JPEG, PNG, WebP (bis 32 Megapixel) und unverschlüsselte PDFs.
+Die Formatprüfung ist kein Virenscan. `MEDIA_MAX_UPLOAD_MB` begrenzt die Datei
+(Standard 20 MiB). Der Reverse Proxy muss auch den Multipart-Overhead erlauben
+und sowohl /api/ als auch /media/ an Flask leiten.
+
+`S3_PRESIGNED_URL_TTL_SECONDS` ist standardmäßig 900. Für Docker in der
+Entwicklung signiert das Backend mit `S3_PUBLIC_ENDPOINT_URL=http://127.0.0.1:8333`.
+Bei Hetzner den Bucket privat halten und die öffentliche Endpoint-Variable
+leer lassen, falls der Browser denselben HTTPS-Endpunkt wie boto3 verwendet.
+
 ## Optionaler S3-Speicher für die Entwicklung
 
 Der normale Start lässt SeaweedFS aus. Vor der ersten Nutzung S3_ACCESS_KEY

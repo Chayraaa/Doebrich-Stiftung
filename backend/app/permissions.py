@@ -2,6 +2,10 @@ from enum import StrEnum
 
 
 class Permission(StrEnum):
+    MEDIA_CREATE = "media.create"
+    MEDIA_READ = "media.read"
+    MEDIA_UPDATE = "media.update"
+    MEDIA_DELETE = "media.delete"
     USERS_READ = "users.read"
     USERS_UPDATE = "users.update"
     USERS_DELETE = "users.delete"

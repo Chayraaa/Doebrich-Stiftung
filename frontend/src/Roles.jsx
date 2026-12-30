@@ -2,6 +2,10 @@ import { useState } from 'react'
 import './Roles.css'
 
 const labels = {
+  'media.create': 'Medien hochladen',
+  'media.read': 'Medien ansehen und herunterladen',
+  'media.update': 'Medieninformationen bearbeiten',
+  'media.delete': 'Medien löschen',
   'users.read': 'Benutzer anzeigen',
   'users.create': 'Benutzer erstellen',
   'users.update': 'Benutzer bearbeiten',
