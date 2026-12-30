@@ -77,6 +77,12 @@ Für lokale HTTP-Entwicklung setzt Compose SESSION_COOKIE_SECURE auf false.
 
 ## Rollen und Gruppen
 
+Unter „Rollen & Rechte“ eine Rolle erstellen, auswählen und über die
+Kontrollkästchen Rechte vergeben oder entziehen. Name und Beschreibung
+werden mit „Änderungen speichern“ übernommen. Unter „Rollen zuweisen“
+ein Konto über Benutzername oder E-Mail suchen und die gewünschten Rollen
+auswählen. Jedes Kontrollkästchen speichert die Änderung sofort.
+
 Die Benutzerliste unter `GET /api/users` enthält ID, Benutzername und E-Mail.
 Für den Zugriff genügt eines der Rechte `users.read`, `users.update`,
 `users.delete`, `users.assign_role` oder `users.reset_password`.
@@ -91,6 +97,7 @@ Schreibende Aufrufe benötigen die Sitzung und den Header X-CSRF-Token.
 | Methode | Pfad | Recht |
 |---|---|---|
 | GET | /api/permissions, /api/roles, /api/roles/{role_id} | roles.read |
+| GET | /api/role-assignments | users.assign_role |
 | POST | /api/roles | roles.create |
 | PATCH | /api/roles/{role_id} | roles.update |
 | DELETE | /api/roles/{role_id} | roles.delete |

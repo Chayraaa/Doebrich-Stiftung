@@ -42,9 +42,14 @@ def test_delegation(admin):
     path = f"users/{uid}/" + role
     assert call(admin, "PUT", f"users/{uid}/roles/1").status_code == 403
     assert call(member, "PUT", path).status_code == 403
+    assert member.get("/api/role-assignments").status_code == 403
     for _ in range(2):
         assert call(admin, "PUT", path).status_code == 204
     assert call(admin, "DELETE", role).status_code == 409
+    overview = admin.get("/api/role-assignments")
+    assert overview.cache_control.no_store
+    assert overview.json["users"][0]["protected"]
+    assert overview.json["users"][1]["role_ids"] == [int(role.split("/")[1])]
     assert member.get("/api/roles").status_code == 403
     for permission in ("roles.read", "roles.manage_permissions", "users.assign_role"):
         assert call(admin, "PUT", role + "/permissions/" + permission).status_code == 204
@@ -53,6 +58,8 @@ def test_delegation(admin):
     assert call(member, "DELETE", path).status_code == 403
     assert call(admin, "DELETE", role + "/permissions/roles.read").status_code == 204
     assert member.get("/api/roles").status_code == 403
+    assert member.get("/api/role-assignments").status_code == 200
     for _ in range(2):
         assert call(admin, "DELETE", path).status_code == 204
+    assert member.get("/api/role-assignments").status_code == 403
     assert call(admin, "DELETE", role).status_code == 204

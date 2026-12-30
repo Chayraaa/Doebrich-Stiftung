@@ -3,6 +3,40 @@ info:
   title: Doebrich-Stiftung API
   version: 0.1.0
 paths:
+  /api/role-assignments:
+    get:
+      description: Requires users.assign_role. Protected accounts cannot be changed.
+      responses:
+        '200':
+          description: Current memberships and assignable roles
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [users, roles]
+                properties:
+                  users:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, username, email, protected, role_ids]
+                      properties:
+                        id: {type: integer}
+                        username: {type: string, nullable: true}
+                        email: {type: string}
+                        protected: {type: boolean}
+                        role_ids: {type: array, items: {type: integer}}
+                  roles:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, editable]
+                      properties:
+                        id: {type: integer}
+                        name: {type: string}
+                        editable: {type: boolean}
+        '401': {description: Login required}
+        '403': {description: Forbidden}
   /api/permissions:
     get:
       description: Requires roles.read

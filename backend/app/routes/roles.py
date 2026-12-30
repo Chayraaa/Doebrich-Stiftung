@@ -48,6 +48,21 @@ def permissions():
     return {"permissions": sorted(p.value for p in Permission)}
 
 
+@roles.get("/role-assignments")
+@requires(Permission.USERS_ASSIGN_ROLE)
+def assignments():
+    """Return membership details and the roles the caller may assign."""
+    accounts = db.session.scalars(db.select(User).options(db.selectinload(User.roles))
+                                  .order_by(db.func.lower(User.username), User.id))
+    available = db.session.scalars(db.select(Role).order_by(Role.name))
+    return {
+        "users": [dict(id=u.id, username=u.username, email=u.email,
+                       protected=u.id == current_user.id or u.has_role("admin"),
+                       role_ids=sorted(r.id for r in u.roles)) for u in accounts],
+        "roles": [dict(id=r.id, name=r.name, editable=editable(r)) for r in available],
+    }, 200, {"Cache-Control": "no-store"}
+
+
 @roles.get("/roles")
 @requires(Permission.ROLES_READ)
 def list_roles():

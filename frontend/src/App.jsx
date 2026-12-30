@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import './App.css'
 import Account from './Account'
+import Roles from './Roles'
 
 async function write(path, data, method = 'POST') {
   const csrf = await fetch('/api/auth/csrf')
@@ -69,29 +70,43 @@ export default function App() {
     }
   }
 
+  if (user) {
+    return (
+      <main className="workspace">
+        <header><span aria-hidden="true">D</span> Doebrich-Stiftung
+          <form onSubmit={submit} className="logout">
+            <strong>{user.username}</strong>
+            <button disabled={busy}>Abmelden</button>
+          </form>
+        </header>
+        {error && <p role="alert">{error}</p>}
+        <Roles user={user} write={write} signedOut={signedOut} setUser={setUser}>
+          <div className="account">
+            <h1>Mein Konto</h1>
+            <p>ID {user.id} · {user.roles.join(', ') || 'Keine Rolle'}</p>
+            <Account user={user} write={write} signedOut={signedOut} />
+          </div>
+        </Roles>
+      </main>
+    )
+  }
+
   return (
     <main>
       <header><span aria-hidden="true">D</span> Doebrich-Stiftung</header>
-      <form onSubmit={submit} key={user?.id ?? 'login'}>
+      <form onSubmit={submit}>
         <small>Verwaltung</small>
-        <h1>{user ? 'Angemeldet' : 'Anmelden'}</h1>
-        {user ? (
-          <p>{user.username} · ID {user.id} · {user.roles.join(', ') || 'Keine Rolle'}</p>
-        ) : (
-          <>
-            <label>Benutzername
-              <input name="username" autoComplete="username" required maxLength={255} />
-            </label>
-            <label>Passwort
-              <input name="password" type="password" autoComplete="current-password" required />
-            </label>
-          </>
-        )}
+        <h1>Anmelden</h1>
+        <label>Benutzername
+          <input name="username" autoComplete="username" required maxLength={255} />
+        </label>
+        <label>Passwort
+          <input name="password" type="password" autoComplete="current-password" required />
+        </label>
         {notice && <p role="status">{notice}</p>}
         {error && <p role="alert">{error}</p>}
-        <button disabled={busy}>{busy ? 'Bitte warten …' : user ? 'Abmelden' : 'Anmelden'}</button>
+        <button disabled={busy}>{busy ? 'Bitte warten …' : 'Anmelden'}</button>
       </form>
-      {user && <Account user={user} write={write} signedOut={signedOut} />}
     </main>
   )
 }
