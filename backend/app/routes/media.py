@@ -1,5 +1,5 @@
 from botocore.exceptions import BotoCoreError, ClientError
-from flask import Blueprint, current_app, redirect, request
+from flask import Response, Blueprint, current_app, redirect, request
 from flask_security import current_user
 from sqlalchemy.exc import IntegrityError
 from werkzeug.exceptions import HTTPException, NotFound
@@ -100,7 +100,19 @@ def content(media_id):
 @media.get("/api/media/<int:media_id>/preview")
 @requires(Permission.MEDIA_READ)
 def preview(media_id):
-    return content(media_id)
+    item = find(media_id)
+    if item.mime_type != "application/pdf":
+        return redirect(service.link(item, method=request.method))
+    # PDF.js reads bytes on our origin, independent of the bucket's CORS settings.
+    response = Response(mimetype="application/pdf")
+    if request.method != "HEAD":
+        stream = service.open_pdf(item)
+        response.response = stream.iter_chunks(chunk_size=65536)
+        response.call_on_close(stream.close)
+    response.headers["Content-Disposition"] = "inline"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.content_length = item.size
+    return response
 
 
 @media.get("/media/<int:media_id>/download")

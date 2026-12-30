@@ -1,6 +1,7 @@
 from io import BytesIO
 from urllib.parse import parse_qs, urlsplit
 
+import av
 import pytest
 from moto import mock_aws
 from PIL import Image
@@ -35,6 +36,24 @@ def api(admin):
 
 def upload(api, **fields):
     return api.post("/api/media", data={"file": (BytesIO(image()), "test.png"), **fields})
+
+
+def test_video_upload(api):
+    data = BytesIO()
+    with av.open(data, "w", format="mp4") as movie:
+        stream = movie.add_stream("libx264", rate=24)
+        stream.codec_context.width = stream.codec_context.height = 32
+        frame = av.VideoFrame.from_image(Image.new("RGB", (32, 32)))
+        movie.mux(stream.encode(frame))
+        movie.mux(stream.encode())
+    data.seek(0)
+    response = upload(api, file=(data, "film.mp4"))
+    assert response.status_code == 201
+    item = response.json
+    assert (item["width"], item["height"], item["mime_type"]) == (32, 32, "video/mp4")
+    assert api.get(item["urls"]["preview"]).status_code == 302
+    assert upload(api, file=(BytesIO(image()), "fake.mp4")).status_code == 415
+    assert upload(api, file=(BytesIO(b"\x00\x00\x00\x14ftypisom"), "broken.mp4")).status_code == 415
 
 
 def test_lifecycle(api):
@@ -75,6 +94,15 @@ def test_formats(api):
     response = upload(api, file=(pdf, "report.pdf"))
     assert response.status_code == 201
     assert response.json["mime_type"] == "application/pdf"
+    url = response.json["urls"]["preview"]
+    preview = api.get(url)
+    assert preview.status_code == 200 and preview.cache_control.no_store
+    assert preview.headers["Content-Disposition"] == "inline"
+    assert preview.data.startswith(b"%PDF-") and len(preview.data) == preview.content_length
+    assert api.head(url).data == b""
+    assert api.application.test_client().get(url).status_code == 401
+    download = api.get(response.json["urls"]["download"])
+    assert "attachment" in download.location
 
 
 def test_media_permissions(api):
@@ -140,3 +168,27 @@ def test_explorer_object_is_not_accessible_via_media(api):
     assert api.get("/api/media").json["items"] == []
     with api.application.app_context():
         assert get_explorer_bucket().Object("private.pdf").get()["Body"].read() == b"private"
+
+
+def test_directory_images(api):
+    api.post("/api/countries", json=dict(name="Guatemala", iso_code="GT"))
+    image_id = upload(api).json["id"]
+    pdf = BytesIO()
+    writer = PdfWriter()
+    writer.add_blank_page(width=100, height=100)
+    writer.write(pdf)
+    pdf.seek(0)
+    pdf_id = upload(api, file=(pdf, "report.pdf")).json["id"]
+    for path, key, data in [
+        ("/api/churches", "logo_id", dict(name="Iglesia")),
+        ("/api/scholarship-recipients", "profile_picture_id",
+         dict(first_name="Ana", last_name="Luna", scholarship_start="2026-02-01")),
+    ]:
+        data["country_id"] = 1
+        assert api.post(path, json={**data, key: pdf_id}).status_code == 400
+        assert api.post(path, json={**data, key: image_id}).json[key] == image_id
+        assert api.patch(path + "/1", json={key: None}).json[key] is None
+    with api.application.app_context():
+        db.session.scalar(db.select(Role)).permissions = ["churches.update"]
+        db.session.commit()
+    assert api.patch("/api/churches/1", json=dict(logo_id=image_id)).status_code == 403

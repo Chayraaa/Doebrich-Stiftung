@@ -37,6 +37,12 @@ def media_ids(document):
             ident = attrs.get("mediaId")
             if type(ident) is not int or not 1 <= ident <= 2147483647 or "src" in attrs:
                 raise BadRequest("Use a mediaId instead of a source URL")
+            if attrs.get("display", "preview") not in ("preview", "download", "embed"):
+                raise BadRequest("Invalid media display")
+            for key, low, high in (("widthPercent", 20, 100), ("readerHeight", 200, 1200)):
+                value = attrs.get(key)
+                if value is not None and (type(value) is not int or not low <= value <= high):
+                    raise BadRequest("Invalid media dimensions")
             ids.add(ident)
         elif "mediaId" in attrs:
             raise BadRequest("Unexpected media reference")

@@ -612,7 +612,7 @@ paths:
               additionalProperties: false
               required: [file]
               properties:
-                file: {type: string, format: binary}
+                file: {type: string, format: binary, description: "JPEG, PNG, WebP, PDF or MP4 (H.264 with optional AAC audio)"}
                 alt_text: {type: string, maxLength: 2000, nullable: true}
                 copyright: {type: string, maxLength: 1000, nullable: true}
       responses:
@@ -694,6 +694,11 @@ paths:
       parameters:
         - $ref: '#/components/parameters/MediaId'
       responses:
+        '200':
+          description: Inline PDF stream for the editor reader
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
         '302':
           description: Temporary redirect to a signed object URL
         '400': {description: Invalid request}
@@ -1150,11 +1155,6 @@ components:
       required: true
       schema: {type: string}
   schemas:
-    NewTranslation:
-      type: object
-      additionalProperties: false
-      required: [language_code, title, content]
-      properties:
     ChurchCreate:
       type: object
       additionalProperties: false
@@ -1282,6 +1282,11 @@ components:
         is_default: {type: boolean}
         sort_order: {type: integer, minimum: 0, maximum: 2147483647}
         code: {type: string, maxLength: 35, pattern: '^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$'}
+    NewTranslation:
+      type: object
+      additionalProperties: false
+      required: [language_code, title, content]
+      properties:
         language_code: {type: string, maxLength: 35, minLength: 1}
         title: {type: string, pattern: '\S'}
         content: {type: object, required: [type], properties: {type: {type: string, enum: [doc]}, content: {type: array, items: {type: object}}}}

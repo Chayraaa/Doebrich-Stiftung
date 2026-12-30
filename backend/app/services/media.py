@@ -2,6 +2,7 @@ from pathlib import PurePosixPath
 from urllib.parse import quote
 from uuid import uuid4
 
+import av
 from botocore.exceptions import BotoCoreError, ClientError
 from flask import current_app, url_for
 from PIL import Image
@@ -27,8 +28,25 @@ def describe(item):
     )
 
 
+def inspect_video(stream):
+    """Check a browser-compatible MP4 and return its first frame dimensions."""
+    if stream.read(8)[4:] != b"ftyp":
+        raise UnsupportedMediaType()
+    stream.seek(0)
+    with av.open(stream, format="mov", options={"enable_drefs": "0"}) as movie:
+        if len(movie.streams.video) != 1 or any(s.name != "aac" for s in movie.streams.audio):
+            raise UnsupportedMediaType()
+        video = movie.streams.video[0].codec_context
+        if video.name != "h264" or not 0 < video.width * video.height <= 9_000_000:
+            raise UnsupportedMediaType()
+        frame = next(movie.decode(video=0), None)
+        if frame is None:
+            raise UnsupportedMediaType()
+        return frame.width, frame.height
+
+
 def inspect_file(upload):
-    """Validate an image or PDF and return its metadata and a unique storage key."""
+    """Validate an image, MP4 or PDF and return metadata and a unique storage key."""
     name = PurePosixPath((upload.filename or "").replace("\\", "/")).name
     if not name or len(name) > 255 or not name.isprintable():
         raise BadRequest("Invalid filename")
@@ -40,7 +58,10 @@ def inspect_file(upload):
     stream.seek(0)
     width = height = None
     try:
-        if suffix == ".pdf":
+        if suffix == ".mp4":
+            width, height = inspect_video(stream)
+            mime = "video/mp4"
+        elif suffix == ".pdf":
             if stream.read(5) != b"%PDF-":
                 raise UnsupportedMediaType()
             stream.seek(0)
@@ -60,7 +81,7 @@ def inspect_file(upload):
                 image.load()
         else:
             raise UnsupportedMediaType()
-    except (OSError, ValueError, SyntaxError, PdfReadError, Image.DecompressionBombError,
+    except (OSError, ValueError, SyntaxError, av.FFmpegError, PdfReadError, Image.DecompressionBombError,
             KeyError, IndexError, EOFError) as exc:
         raise UnsupportedMediaType() from exc
     stream.seek(0)
@@ -120,3 +141,8 @@ def link(item, download=False, method="GET"):
     return get_media_signer().generate_presigned_url(
         "head_object" if method == "HEAD" else "get_object", Params=params, ExpiresIn=ttl
     )
+
+
+def open_pdf(item):
+    """Open a private PDF stream for the authenticated editor preview."""
+    return get_media_bucket().Object(item.object_key).get()["Body"]

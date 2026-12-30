@@ -85,6 +85,10 @@ def test_embedded_media_release(api):
     path = create(api)
     tr = path + "/translations/de"
     image = {"type": "image", "attrs": {"mediaId": mid}}
+    for invalid in ({"display": "iframe"}, {"widthPercent": 101}, {"readerHeight": -5}):
+        bad = {"type": "image", "attrs": {"mediaId": mid, **invalid}}
+        assert api.patch(tr, json=dict(version=1, content={"type": "doc", "content": [bad]})).status_code == 400
+    image["attrs"].update(display="embed", widthPercent=75)
     doc = {"type": "doc", "content": [image]}
     assert api.patch(tr, json=dict(version=1, content=doc)).status_code == 200
     assert api.get(tr + "/media").json["items"][0]["id"] == mid

@@ -244,10 +244,18 @@ const media = await response.json()
 const node = { type: 'image', attrs: { mediaId: media.id, alt: media.alt_text } }
 ```
 
-Für Bilder `media.urls.preview` als Vorschau verwenden, für PDF-Dateien
-`media.urls.content` und für Downloads `media.urls.download`. Zum Anzeigen
-braucht der Redakteur zusätzlich media.read. Im Artikel nur die ID und lokale
-Darstellungsoptionen speichern. Die URLs liefern HTTP 302 zum privaten Objekt.
+Im Editor lassen sich Dateien per Dateiauswahl oder Drag & Drop einfügen.
+Die Medienauswahl akzeptiert ebenfalls abgelegte Dateien, das Vorschaubild
+jeweils ein Bild. Am Griff lassen sich Medien im Text verschieben.
+Die Attribute `display` (`preview`, `download` oder `embed`), `widthPercent`
+(20–100) und `readerHeight` (200–1200 Pixel für PDFs) gehören zur jeweiligen
+Verwendung im Dokument und werden mit dessen Version gespeichert.
+
+Ein Klick auf den Dateinamen öffnet die Vorschau. Erst „Datei herunterladen“
+ruft `media.urls.download` auf. Die Redaktion benötigt `media.read`.
+Für PDF.js streamt `media.urls.preview` PDFs über das Backend mit HTTP 200.
+Bildvorschauen sowie `media.urls.content` und `media.urls.download` verwenden
+HTTP 302 zum privaten Objekt. Im Artikel nur die ID und lokale Darstellungsoptionen speichern.
 Die signierte Zieladresse ist bis zum Ablauf auch ohne Sitzung nutzbar.
 Bei jeder neuen Anfrage prüft das Backend die Verwendung in einer aktuell
 veröffentlichten Sprachfassung. Bereits signierte Links bleiben bis zum Ablauf gültig.
@@ -257,7 +265,8 @@ Eine neue Datei erhält eine neue ID. DELETE löscht Datei und Datensatz.
 Bei referenzierten Vorschaubildern, Logos und Profilbildern antwortet DELETE mit HTTP 409.
 Auch Entwürfe und historische Revisionen schützen referenzierte Dateien vor dem Löschen.
 
-Erlaubt sind JPEG, PNG, WebP (bis 32 Megapixel) und unverschlüsselte PDFs.
+Erlaubt sind JPEG, PNG, WebP (bis 32 Megapixel), unverschlüsselte PDFs
+und MP4-Videos mit H.264 (bis 9 Megapixel) und optionalem AAC-Ton.
 Die Formatprüfung ist kein Virenscan. `MEDIA_MAX_UPLOAD_MB` begrenzt die Datei
 (Standard 20 MiB). Der Reverse Proxy muss auch den Multipart-Overhead erlauben
 und sowohl /api/ als auch /media/ an Flask leiten.
