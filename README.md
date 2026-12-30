@@ -130,7 +130,8 @@ diesen Routen nicht verwendet und benötigt später eigene Berechtigungen.
 | POST | /api/media | media.create |
 | GET | /api/media?limit=30&offset=0 | media.read |
 | GET | /api/media/{id} | media.read |
-| GET | /media/{id}, /api/media/{id}/preview, /media/{id}/download | media.read |
+| GET | /api/media/{id}/preview | media.read |
+| GET | /media/{id}, /media/{id}/download | media.read oder aktuell veröffentlicht |
 | PATCH | /api/media/{id} | media.update |
 | DELETE | /api/media/{id} | media.delete |
 
@@ -154,12 +155,13 @@ Für Bilder `media.urls.preview` als Vorschau verwenden, für PDF-Dateien
 braucht der Redakteur zusätzlich media.read. Im Artikel nur die ID und lokale
 Darstellungsoptionen speichern. Die URLs liefern HTTP 302 zum privaten Objekt.
 Die signierte Zieladresse ist bis zum Ablauf auch ohne Sitzung nutzbar.
-Öffentliche Artikel benötigen später eine Prüfung der veröffentlichten Verwendung.
+Bei jeder neuen Anfrage prüft das Backend die Verwendung in einer aktuell
+veröffentlichten Sprachfassung. Bereits signierte Links bleiben bis zum Ablauf gültig.
 
 PATCH akzeptiert `alt_text` und `copyright` als JSON, null entfernt einen Wert.
 Eine neue Datei erhält eine neue ID. DELETE löscht Datei und Datensatz.
 Bei referenzierten Vorschaubildern, Logos und Profilbildern antwortet DELETE mit HTTP 409.
-Verweise im Editorinhalt werden erst mit der Medienzuordnung berücksichtigt.
+Auch Entwürfe und historische Revisionen schützen referenzierte Dateien vor dem Löschen.
 
 Erlaubt sind JPEG, PNG, WebP (bis 32 Megapixel) und unverschlüsselte PDFs.
 Die Formatprüfung ist kein Virenscan. `MEDIA_MAX_UPLOAD_MB` begrenzt die Datei
@@ -307,6 +309,7 @@ erDiagram
     publication {
         integer id PK
         integer author_id FK
+        integer version
         varchar(9) status
         timestamp_with_time_zone created_at
         timestamp_with_time_zone updated_at
@@ -317,6 +320,9 @@ erDiagram
         integer translation_id FK
         integer author_id FK
         text title
+        varchar(255) slug "nullable"
+        jsonb details "nullable"
+        timestamp_with_time_zone published_at "nullable"
         jsonb content
         timestamp_with_time_zone created_at
     }
@@ -325,8 +331,14 @@ erDiagram
         integer publication_id FK
         varchar(35) language_code FK
         text title
+        integer version
+        integer published_revision_id FK "nullable"
         varchar(255) slug
         jsonb content
+    }
+    revision_media {
+        integer revision_id PK, FK
+        integer media_id PK, FK
     }
     revista {
         integer publication_id PK, FK
@@ -356,6 +368,10 @@ erDiagram
         varchar(255) last_name
         date scholarship_start
         date scholarship_end "nullable"
+    }
+    translation_media {
+        integer translation_id PK, FK
+        integer media_id PK, FK
     }
     travel_report {
         integer publication_id PK, FK
@@ -427,6 +443,9 @@ erDiagram
     publication_translation ||..o{ publication_revision : "translation_id"
     language ||..o{ publication_translation : "language_code"
     publication ||..o{ publication_translation : "publication_id"
+    publication_revision |o..o{ publication_translation : "published_revision_id"
+    media ||--o{ revision_media : "media_id"
+    publication_revision ||--o{ revision_media : "revision_id"
     publication ||--o| revista : "publication_id"
     role |o..o{ roles_users : "role_id"
     user |o..o{ roles_users : "user_id"
@@ -434,6 +453,8 @@ erDiagram
     scholarship_recipient ||..o| scholarship_profile : "recipient_id"
     country ||..o{ scholarship_recipient : "country_id"
     media |o..o{ scholarship_recipient : "profile_picture_id"
+    media ||--o{ translation_media : "media_id"
+    publication_translation ||--o{ translation_media : "translation_id"
     publication ||--o| travel_report : "publication_id"
     country ||--o{ travel_report_country : "country_id"
     travel_report ||--o{ travel_report_country : "publication_id"
@@ -471,8 +492,58 @@ wiederholen, da die geplante URL auch die ID der Veröffentlichung enthält.
 PostgreSQL speichert den Editorinhalt als JSONB. Jede Revision hält Titel,
 Inhalt, Autor und Zeitpunkt einer Sprachversion fest. Beim Löschen einer
 Veröffentlichung werden ihre Übersetzungen samt Revisionen mitgelöscht.
-Automatische Revisionen und die Auswahl der öffentlich sichtbaren Fassung
-gehören zum späteren Veröffentlichungsprozess.
+
+### Redaktions-API
+
+Pro Publikationsart gibt es die Rechte `create`, `read`, `update`, `delete`
+und `publish`, beispielsweise `news.publish`. Schreibzugriffe erfordern
+eine Sitzung und den Header `X-CSRF-Token`. Die aktiven Sprachen liefert
+`GET /api/languages`.
+
+Beispiel für `POST /api/publications`
+
+```json
+{
+  "type": "news",
+  "details": {"country_ids": []},
+  "translation": {
+    "language_code": "de",
+    "title": "Über uns",
+    "content": {"type": "doc", "content": [{"type": "paragraph"}]}
+  }
+}
+```
+
+`GET /api/publications` filtert nach Leserechten, Typ, Status, Autor,
+Land, Sprache und Titel. Die folgenden Pfade gelten relativ zu
+`/api/publications/{pid}`.
+
+| Methode und Pfad | Funktion |
+|---|---|
+| GET, PATCH, DELETE am Basispfad | Lesen, gemeinsame Details mit `type` und `version` ändern oder unveröffentlichte Publikation löschen |
+| GET, POST /translations | Sprachfassungen auflisten oder eine weitere anlegen |
+| GET, PATCH, DELETE /translations/{code} | Entwurf lesen, mit eigener `version` ändern oder unveröffentlichte Fassung löschen, sofern eine weitere bleibt |
+| GET /translations/{code}/preview | Aktuelles Dokument mit gemeinsamen Details |
+| GET /translations/{code}/media | Eingebettete Medien mit `media.read` |
+| GET /translations/{code}/revisions | Historie, neueste zuerst |
+| GET /translations/{code}/revisions/{rid} | Einzelne Revision mit damaligen Details |
+| POST /translations/{code}/revisions/{rid}/restore | Titel und Inhalt als neue Revision übernehmen, gemeinsame Details beibehalten |
+| POST /publish oder /unpublish | Eine Sprache veröffentlichen oder zurückziehen |
+| POST /archive oder /restore | Alle Freigaben aufheben und archivieren oder als Entwurf zurückholen |
+
+Beim Bearbeiten einer Sprache speichert `autosave: true` ohne Historieneintrag.
+Manuelles Speichern und Veröffentlichen erzeugen jeweils eine Revision.
+Bei veralteten Versionsnummern antwortet die API mit HTTP 409.
+Für die Freigabe und das Zurückziehen sind beide Versionsnummern nötig,
+etwa `{"version":1,"language_code":"de","translation_version":1}`.
+Archivieren und Wiederherstellen benötigen die jeweilige `version`.
+
+`GET /api/public/publications?language=de&type=news` liefert eine Liste
+freigegebener Sprachfassungen. `GET /api/public/publications/{pid}?language=de`
+enthält zusätzlich den Dokumentinhalt. Beide liefern ein `items`-Array.
+Ohne Sprachfilter enthält es alle freigegebenen Sprachen. Die öffentliche
+Fassung behält Titel, Slug, Inhalt, typabhängige Details und Medien der
+Freigabe, bis die Redaktion diese Sprache erneut veröffentlicht oder zurückzieht.
 
 ### Veröffentlichungsarten
 
@@ -499,8 +570,8 @@ erhalten. `Country.iso_code` ist für zweistellige Ländercodes vorgesehen.
 Enddaten dürfen nicht vor dem jeweiligen Beginn liegen.
 
 Der Primärschlüssel verhindert doppelte Einträge innerhalb einer Untertabelle.
-Die fachliche Regel „genau eine Art je Veröffentlichung“ über alle neun Tabellen
-hinweg muss der spätere Schreibservice in einer Transaktion sicherstellen.
+Der Schreibservice legt genau eine Art zusammen mit der ersten Sprachfassung
+in einer Transaktion an. Nachträgliche Typwechsel sind ausgeschlossen.
 
 ## Geplantes CMS
 
@@ -509,21 +580,17 @@ hinweg muss der spätere Schreibservice in einer Transaktion sicherstellen.
 Die Tabelle `media` ist bereits implementiert und oben vollständig abgebildet.
 Sie speichert die Dateigröße in Bytes und optionale Bildmaße in Pixeln.
 Der eindeutige Objektschlüssel verweist auf die Datei im S3-Speicher.
-Die folgenden Verknüpfungen sind geplant.
-Über `usage_type` kann dieselbe Datei in einer Übersetzung eingebettet und
-zugleich als Download angeboten werden. Die Startseitengalerie
+Die Knoten `image`, `file` und `attachment` referenzieren Dateien über
+`attrs.mediaId`. Verwendung und Reihenfolge stehen im Editor-JSON.
+`translation_media` und `revision_media` erfassen jede Datei einmal je
+Sprachfassung bzw. Revision. Geplant sind Satzungen und die Startseitengalerie.
+Die Startseitengalerie
 (`HomepageSlide`) ist ein optionaler Vorschlag aus dem Referenzchat.
 
 ```mermaid
 erDiagram
     Media {
         int id PK
-    }
-    TranslationMedia {
-        int translation_id PK, FK
-        int media_id PK, FK
-        enum usage_type PK
-        int sort_order
     }
     Statute {
         int id PK
@@ -536,8 +603,6 @@ erDiagram
         int sort_order
         boolean active
     }
-    PublicationTranslation ||--o{ TranslationMedia : verwendet
-    Media ||--o{ TranslationMedia : eingebunden
     Media ||..o{ Statute : Dokument
     Media ||..o{ HomepageSlide : Bild
 ```

@@ -10,6 +10,7 @@ from .routes.media import media
 from .routes.auth import auth
 from .routes.users import users
 from .routes.roles import roles
+from .routes.publications import editor
 from . import cli
 
 
@@ -28,5 +29,6 @@ def create_app(config=None):
     app.register_blueprint(auth, url_prefix="/api/auth")
     app.register_blueprint(users, url_prefix="/api/users")
     app.register_blueprint(roles, url_prefix="/api")
+    app.register_blueprint(editor, url_prefix="/api")
     app.register_blueprint(main, url_prefix="/api")
     return app

@@ -4,7 +4,7 @@ from sqlalchemy.exc import IntegrityError
 
 from ..extensions import db
 from ..models import Role, User
-from ..permissions import Permission
+from ..permissions import Permission, PERMISSION_CATALOG
 from ..security import requires
 from ..services.users import audit, locked_user
 
@@ -45,7 +45,7 @@ def save(role, action, status):
 @roles.get("/permissions")
 @requires(Permission.ROLES_READ)
 def permissions():
-    return {"permissions": sorted(p.value for p in Permission)}
+    return {"permissions": sorted(PERMISSION_CATALOG)}
 
 
 @roles.get("/role-assignments")
@@ -120,7 +120,7 @@ def delete(role_id):
 @roles.route("/roles/<int:role_id>/permissions/<permission>", methods=["PUT", "DELETE"])
 @requires(Permission.ROLES_MANAGE_PERMISSIONS)
 def change_permission(role_id, permission):
-    if permission not in {p.value for p in Permission}:
+    if permission not in PERMISSION_CATALOG:
         return {"error": "Unknown permission"}, 400
     role = lock_role(role_id)
     if not role:

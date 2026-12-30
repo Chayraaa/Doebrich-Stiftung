@@ -19,7 +19,16 @@ class Permission(StrEnum):
     ROLES_MANAGE_PERMISSIONS = "roles.manage_permissions"
 
 
-ADMIN_PERMISSIONS = [permission.value for permission in Permission]
+PUBLICATION_TYPES = [
+    "news", "foundation_news", "travel_report", "yearly_report", "event",
+    "revista", "page", "church_information", "scholarship_profile",
+]
+EDITORIAL_PERMISSIONS = [
+    f"{kind}.{action}" for kind in PUBLICATION_TYPES
+    for action in ("create", "read", "update", "delete", "publish")
+]
+ADMIN_PERMISSIONS = [permission.value for permission in Permission] + EDITORIAL_PERMISSIONS
+PERMISSION_CATALOG = frozenset(ADMIN_PERMISSIONS)
 
 USER_LIST_PERMISSIONS = (
     Permission.USERS_READ, Permission.USERS_UPDATE, Permission.USERS_DELETE,

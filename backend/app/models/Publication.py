@@ -32,6 +32,7 @@ class Publication(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     author_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    version = db.Column(db.Integer, nullable=False, server_default="1")
     status = db.Column(
         db.Enum(PublicationStatus, name="publication_status", native_enum=False,
                 create_constraint=True, values_callable=lambda cls: [s.value for s in cls]),

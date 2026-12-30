@@ -3,6 +3,240 @@ info:
   title: Doebrich-Stiftung API
   version: 0.1.0
 paths:
+  /api/languages:
+    get:
+      responses:
+        '200': {description: OK}
+        default: {description: Request failed}
+  /api/publications:
+    get:
+      parameters:
+        - {name: language, in: query, schema: {type: string, maxLength: 35, minLength: 1}}
+        - {name: type, in: query, schema: {type: string, enum: [news, foundation_news, travel_report, yearly_report, event, revista, page, church_information, scholarship_profile]}}
+        - {name: status, in: query, schema: {type: string, enum: [draft, published, archived]}}
+        - {name: author_id, in: query, schema: {type: integer, minimum: 1, maximum: 2147483647}}
+        - {name: country_id, in: query, schema: {type: integer, minimum: 1, maximum: 2147483647}}
+        - {name: search, in: query, schema: {type: string, maxLength: 255}}
+        - {name: sort, in: query, schema: {type: string, enum: [created_at, -created_at, updated_at, -updated_at, published_at, -published_at]}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100}}
+        - {name: offset, in: query, schema: {type: integer, minimum: 0, maximum: 2147483647}}
+      responses:
+        '200': {description: OK}
+        default: {description: Request failed}
+    post:
+      parameters:
+        - {$ref: '#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewPublication'}
+      responses:
+        '201': {description: Created}
+        '409': {description: Version or state conflict}
+        default: {description: Request failed}
+  /api/publications/{pid}:
+    parameters:
+      - {name: pid, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 2147483647}}
+    get:
+      responses:
+        '200': {description: OK}
+        default: {description: Request failed}
+    patch:
+      parameters:
+        - {$ref: '#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EditPublication'}
+      responses:
+        '200': {description: OK}
+        '409': {description: Version or state conflict}
+        default: {description: Request failed}
+    delete:
+      parameters:
+        - {$ref: '#/components/parameters/Csrf'}
+      responses:
+        '204': {description: Deleted}
+        '409': {description: Version or state conflict}
+        default: {description: Request failed}
+  /api/publications/{pid}/translations:
+    parameters:
+      - {name: pid, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 2147483647}}
+    get:
+      responses:
+        '200': {description: OK}
+        default: {description: Request failed}
+    post:
+      parameters:
+        - {$ref: '#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewTranslation'}
+      responses:
+        '201': {description: Created}
+        '409': {description: Version or state conflict}
+        default: {description: Request failed}
+  /api/publications/{pid}/translations/{code}:
+    parameters:
+      - {name: pid, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 2147483647}}
+      - {name: code, in: path, required: true, schema: {type: string, maxLength: 35, minLength: 1}}
+    get:
+      responses:
+        '200': {description: OK}
+        default: {description: Request failed}
+    patch:
+      parameters:
+        - {$ref: '#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TranslationEdit'}
+      responses:
+        '200': {description: OK}
+        '409': {description: Version or state conflict}
+        default: {description: Request failed}
+    delete:
+      parameters:
+        - {$ref: '#/components/parameters/Csrf'}
+      responses:
+        '204': {description: Deleted}
+        '409': {description: Version or state conflict}
+        default: {description: Request failed}
+  /api/publications/{pid}/translations/{code}/preview:
+    parameters:
+      - {name: pid, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 2147483647}}
+      - {name: code, in: path, required: true, schema: {type: string, maxLength: 35, minLength: 1}}
+    get:
+      responses:
+        '200': {description: OK}
+        default: {description: Request failed}
+  /api/publications/{pid}/translations/{code}/media:
+    parameters:
+      - {name: pid, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 2147483647}}
+      - {name: code, in: path, required: true, schema: {type: string, maxLength: 35, minLength: 1}}
+    get:
+      responses:
+        '200': {description: OK}
+        default: {description: Request failed}
+  /api/publications/{pid}/translations/{code}/revisions:
+    parameters:
+      - {name: pid, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 2147483647}}
+      - {name: code, in: path, required: true, schema: {type: string, maxLength: 35, minLength: 1}}
+    get:
+      responses:
+        '200': {description: OK}
+        default: {description: Request failed}
+  /api/publications/{pid}/translations/{code}/revisions/{rid}:
+    parameters:
+      - {name: pid, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 2147483647}}
+      - {name: code, in: path, required: true, schema: {type: string, maxLength: 35, minLength: 1}}
+      - {name: rid, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 2147483647}}
+    get:
+      responses:
+        '200': {description: OK}
+        default: {description: Request failed}
+  /api/publications/{pid}/translations/{code}/revisions/{rid}/restore:
+    parameters:
+      - {name: pid, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 2147483647}}
+      - {name: code, in: path, required: true, schema: {type: string, maxLength: 35, minLength: 1}}
+      - {name: rid, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 2147483647}}
+    post:
+      parameters:
+        - {$ref: '#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Version'}
+      responses:
+        '200': {description: OK}
+        '409': {description: Version or state conflict}
+        default: {description: Request failed}
+  /api/publications/{pid}/publish:
+    parameters:
+      - {name: pid, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 2147483647}}
+    post:
+      parameters:
+        - {$ref: '#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Release'}
+      responses:
+        '200': {description: OK}
+        '409': {description: Version or state conflict}
+        default: {description: Request failed}
+  /api/publications/{pid}/unpublish:
+    parameters:
+      - {name: pid, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 2147483647}}
+    post:
+      parameters:
+        - {$ref: '#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Release'}
+      responses:
+        '200': {description: OK}
+        '409': {description: Version or state conflict}
+        default: {description: Request failed}
+  /api/publications/{pid}/archive:
+    parameters:
+      - {name: pid, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 2147483647}}
+    post:
+      parameters:
+        - {$ref: '#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Version'}
+      responses:
+        '200': {description: OK}
+        '409': {description: Version or state conflict}
+        default: {description: Request failed}
+  /api/publications/{pid}/restore:
+    parameters:
+      - {name: pid, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 2147483647}}
+    post:
+      parameters:
+        - {$ref: '#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Version'}
+      responses:
+        '200': {description: OK}
+        '409': {description: Version or state conflict}
+        default: {description: Request failed}
+  /api/public/publications:
+    get:
+      parameters:
+        - {name: language, in: query, schema: {type: string, maxLength: 35, minLength: 1}}
+        - {name: type, in: query, schema: {type: string, enum: [news, foundation_news, travel_report, yearly_report, event, revista, page, church_information, scholarship_profile]}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100}}
+        - {name: offset, in: query, schema: {type: integer, minimum: 0, maximum: 2147483647}}
+      responses:
+        '200': {description: OK}
+        default: {description: Request failed}
+  /api/public/publications/{pid}:
+    parameters:
+      - {name: pid, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 2147483647}}
+    get:
+      parameters:
+        - {name: language, in: query, schema: {type: string, maxLength: 35, minLength: 1}}
+        - {name: type, in: query, schema: {type: string, enum: [news, foundation_news, travel_report, yearly_report, event, revista, page, church_information, scholarship_profile]}}
+      responses:
+        '200': {description: OK}
+        default: {description: Request failed}
   /api/media:
     get:
       description: Requires media.read
@@ -128,7 +362,7 @@ paths:
         '503': {description: Storage unavailable}
   /media/{media_id}:
     get:
-      description: Requires media.read
+      description: Requires media.read unless referenced by a current public revision.
       parameters:
         - $ref: '#/components/parameters/MediaId'
       responses:
@@ -141,7 +375,7 @@ paths:
         '503': {description: Storage unavailable}
   /media/{media_id}/download:
     get:
-      description: Requires media.read
+      description: Requires media.read unless referenced by a current public revision.
       parameters:
         - $ref: '#/components/parameters/MediaId'
       responses:
@@ -559,6 +793,323 @@ components:
       required: true
       schema: {type: string}
   schemas:
+    NewTranslation:
+      type: object
+      additionalProperties: false
+      required: [language_code, title, content]
+      properties:
+        language_code: {type: string, maxLength: 35, minLength: 1}
+        title: {type: string, pattern: '\S'}
+        content: {type: object, required: [type], properties: {type: {type: string, enum: [doc]}, content: {type: array, items: {type: object}}}}
+    TranslationEdit:
+      type: object
+      additionalProperties: false
+      required: [version]
+      anyOf: [{required: [title]}, {required: [content]}]
+      properties:
+        version: {type: integer, minimum: 1, maximum: 2147483647}
+        title: {type: string, pattern: '\S'}
+        content: {type: object, required: [type], properties: {type: {type: string, enum: [doc]}, content: {type: array, items: {type: object}}}}
+        autosave: {type: boolean}
+    Version:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: {type: integer, minimum: 1, maximum: 2147483647}
+    Release:
+      type: object
+      additionalProperties: false
+      required: [version, language_code, translation_version]
+      properties:
+        version: {type: integer, minimum: 1, maximum: 2147483647}
+        language_code: {type: string, maxLength: 35, minLength: 1}
+        translation_version: {type: integer, minimum: 1, maximum: 2147483647}
+    NewPublication:
+      oneOf:
+        - {$ref: '#/components/schemas/NewNews'}
+        - {$ref: '#/components/schemas/NewFoundationNews'}
+        - {$ref: '#/components/schemas/NewTravelReport'}
+        - {$ref: '#/components/schemas/NewYearlyReport'}
+        - {$ref: '#/components/schemas/NewEvent'}
+        - {$ref: '#/components/schemas/NewRevista'}
+        - {$ref: '#/components/schemas/NewPage'}
+        - {$ref: '#/components/schemas/NewChurchInformation'}
+        - {$ref: '#/components/schemas/NewScholarshipProfile'}
+    NewNews:
+      type: object
+      additionalProperties: false
+      required: [type, details, translation]
+      properties:
+        type: {type: string, enum: [news]}
+        details: {$ref: '#/components/schemas/NewNewsDetails'}
+        translation: {$ref: '#/components/schemas/NewTranslation'}
+    NewNewsDetails:
+      type: object
+      additionalProperties: false
+      properties:
+        thumbnail_id: {type: integer, minimum: 1, maximum: 2147483647, nullable: true}
+        country_ids: {type: array, uniqueItems: true, items: {type: integer, minimum: 1, maximum: 2147483647}}
+    NewFoundationNews:
+      type: object
+      additionalProperties: false
+      required: [type, details, translation]
+      properties:
+        type: {type: string, enum: [foundation_news]}
+        details: {$ref: '#/components/schemas/NewFoundationNewsDetails'}
+        translation: {$ref: '#/components/schemas/NewTranslation'}
+    NewFoundationNewsDetails:
+      type: object
+      additionalProperties: false
+      properties:
+        thumbnail_id: {type: integer, minimum: 1, maximum: 2147483647, nullable: true}
+    NewTravelReport:
+      type: object
+      additionalProperties: false
+      required: [type, details, translation]
+      properties:
+        type: {type: string, enum: [travel_report]}
+        details: {$ref: '#/components/schemas/NewTravelReportDetails'}
+        translation: {$ref: '#/components/schemas/NewTranslation'}
+    NewTravelReportDetails:
+      type: object
+      additionalProperties: false
+      properties:
+        travel_start: {type: string, format: date, nullable: true}
+        travel_end: {type: string, format: date, nullable: true}
+        country_ids: {type: array, uniqueItems: true, items: {type: integer, minimum: 1, maximum: 2147483647}}
+    NewYearlyReport:
+      type: object
+      additionalProperties: false
+      required: [type, details, translation]
+      properties:
+        type: {type: string, enum: [yearly_report]}
+        details: {$ref: '#/components/schemas/NewYearlyReportDetails'}
+        translation: {$ref: '#/components/schemas/NewTranslation'}
+    NewYearlyReportDetails:
+      type: object
+      additionalProperties: false
+      required: [year]
+      properties:
+        year: {type: integer, minimum: 1, maximum: 9999}
+    NewEvent:
+      type: object
+      additionalProperties: false
+      required: [type, details, translation]
+      properties:
+        type: {type: string, enum: [event]}
+        details: {$ref: '#/components/schemas/NewEventDetails'}
+        translation: {$ref: '#/components/schemas/NewTranslation'}
+    NewEventDetails:
+      type: object
+      additionalProperties: false
+      required: [start_date]
+      properties:
+        start_date: {type: string, format: date-time}
+        end_date: {type: string, format: date-time, nullable: true}
+        location: {type: string, maxLength: 255, nullable: true}
+        thumbnail_id: {type: integer, minimum: 1, maximum: 2147483647, nullable: true}
+    NewRevista:
+      type: object
+      additionalProperties: false
+      required: [type, details, translation]
+      properties:
+        type: {type: string, enum: [revista]}
+        details: {$ref: '#/components/schemas/NewRevistaDetails'}
+        translation: {$ref: '#/components/schemas/NewTranslation'}
+    NewRevistaDetails:
+      type: object
+      additionalProperties: false
+      required: [issue_number, release_year]
+      properties:
+        issue_number: {type: integer, minimum: 1, maximum: 2147483647}
+        release_year: {type: integer, minimum: 1, maximum: 9999}
+    NewPage:
+      type: object
+      additionalProperties: false
+      required: [type, details, translation]
+      properties:
+        type: {type: string, enum: [page]}
+        details: {$ref: '#/components/schemas/NewPageDetails'}
+        translation: {$ref: '#/components/schemas/NewTranslation'}
+    NewPageDetails:
+      type: object
+      additionalProperties: false
+      required: [identifier]
+      properties:
+        identifier: {type: string, maxLength: 100, pattern: '\S'}
+    NewChurchInformation:
+      type: object
+      additionalProperties: false
+      required: [type, details, translation]
+      properties:
+        type: {type: string, enum: [church_information]}
+        details: {$ref: '#/components/schemas/NewChurchInformationDetails'}
+        translation: {$ref: '#/components/schemas/NewTranslation'}
+    NewChurchInformationDetails:
+      type: object
+      additionalProperties: false
+      required: [church_id]
+      properties:
+        church_id: {type: integer, minimum: 1, maximum: 2147483647}
+    NewScholarshipProfile:
+      type: object
+      additionalProperties: false
+      required: [type, details, translation]
+      properties:
+        type: {type: string, enum: [scholarship_profile]}
+        details: {$ref: '#/components/schemas/NewScholarshipProfileDetails'}
+        translation: {$ref: '#/components/schemas/NewTranslation'}
+    NewScholarshipProfileDetails:
+      type: object
+      additionalProperties: false
+      required: [recipient_id]
+      properties:
+        recipient_id: {type: integer, minimum: 1, maximum: 2147483647}
+    EditPublication:
+      oneOf:
+        - {$ref: '#/components/schemas/EditNews'}
+        - {$ref: '#/components/schemas/EditFoundationNews'}
+        - {$ref: '#/components/schemas/EditTravelReport'}
+        - {$ref: '#/components/schemas/EditYearlyReport'}
+        - {$ref: '#/components/schemas/EditEvent'}
+        - {$ref: '#/components/schemas/EditRevista'}
+        - {$ref: '#/components/schemas/EditPage'}
+        - {$ref: '#/components/schemas/EditChurchInformation'}
+        - {$ref: '#/components/schemas/EditScholarshipProfile'}
+    EditNews:
+      type: object
+      additionalProperties: false
+      required: [type, details, version]
+      properties:
+        type: {type: string, enum: [news]}
+        details: {$ref: '#/components/schemas/EditNewsDetails'}
+        version: {type: integer, minimum: 1, maximum: 2147483647}
+    EditNewsDetails:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        thumbnail_id: {type: integer, minimum: 1, maximum: 2147483647, nullable: true}
+        country_ids: {type: array, uniqueItems: true, items: {type: integer, minimum: 1, maximum: 2147483647}}
+    EditFoundationNews:
+      type: object
+      additionalProperties: false
+      required: [type, details, version]
+      properties:
+        type: {type: string, enum: [foundation_news]}
+        details: {$ref: '#/components/schemas/EditFoundationNewsDetails'}
+        version: {type: integer, minimum: 1, maximum: 2147483647}
+    EditFoundationNewsDetails:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        thumbnail_id: {type: integer, minimum: 1, maximum: 2147483647, nullable: true}
+    EditTravelReport:
+      type: object
+      additionalProperties: false
+      required: [type, details, version]
+      properties:
+        type: {type: string, enum: [travel_report]}
+        details: {$ref: '#/components/schemas/EditTravelReportDetails'}
+        version: {type: integer, minimum: 1, maximum: 2147483647}
+    EditTravelReportDetails:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        travel_start: {type: string, format: date, nullable: true}
+        travel_end: {type: string, format: date, nullable: true}
+        country_ids: {type: array, uniqueItems: true, items: {type: integer, minimum: 1, maximum: 2147483647}}
+    EditYearlyReport:
+      type: object
+      additionalProperties: false
+      required: [type, details, version]
+      properties:
+        type: {type: string, enum: [yearly_report]}
+        details: {$ref: '#/components/schemas/EditYearlyReportDetails'}
+        version: {type: integer, minimum: 1, maximum: 2147483647}
+    EditYearlyReportDetails:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        year: {type: integer, minimum: 1, maximum: 9999}
+    EditEvent:
+      type: object
+      additionalProperties: false
+      required: [type, details, version]
+      properties:
+        type: {type: string, enum: [event]}
+        details: {$ref: '#/components/schemas/EditEventDetails'}
+        version: {type: integer, minimum: 1, maximum: 2147483647}
+    EditEventDetails:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        start_date: {type: string, format: date-time}
+        end_date: {type: string, format: date-time, nullable: true}
+        location: {type: string, maxLength: 255, nullable: true}
+        thumbnail_id: {type: integer, minimum: 1, maximum: 2147483647, nullable: true}
+    EditRevista:
+      type: object
+      additionalProperties: false
+      required: [type, details, version]
+      properties:
+        type: {type: string, enum: [revista]}
+        details: {$ref: '#/components/schemas/EditRevistaDetails'}
+        version: {type: integer, minimum: 1, maximum: 2147483647}
+    EditRevistaDetails:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        issue_number: {type: integer, minimum: 1, maximum: 2147483647}
+        release_year: {type: integer, minimum: 1, maximum: 9999}
+    EditPage:
+      type: object
+      additionalProperties: false
+      required: [type, details, version]
+      properties:
+        type: {type: string, enum: [page]}
+        details: {$ref: '#/components/schemas/EditPageDetails'}
+        version: {type: integer, minimum: 1, maximum: 2147483647}
+    EditPageDetails:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        identifier: {type: string, maxLength: 100, pattern: '\S'}
+    EditChurchInformation:
+      type: object
+      additionalProperties: false
+      required: [type, details, version]
+      properties:
+        type: {type: string, enum: [church_information]}
+        details: {$ref: '#/components/schemas/EditChurchInformationDetails'}
+        version: {type: integer, minimum: 1, maximum: 2147483647}
+    EditChurchInformationDetails:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        church_id: {type: integer, minimum: 1, maximum: 2147483647}
+    EditScholarshipProfile:
+      type: object
+      additionalProperties: false
+      required: [type, details, version]
+      properties:
+        type: {type: string, enum: [scholarship_profile]}
+        details: {$ref: '#/components/schemas/EditScholarshipProfileDetails'}
+        version: {type: integer, minimum: 1, maximum: 2147483647}
+    EditScholarshipProfileDetails:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        recipient_id: {type: integer, minimum: 1, maximum: 2147483647}
     Media:
       type: object
       required: [id, uploaded_by, original_filename, mime_type, size, width, height, alt_text, copyright, created_at, urls]

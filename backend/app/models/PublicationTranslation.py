@@ -16,10 +16,17 @@ class PublicationTranslation(db.Model):
                                nullable=False)
     language_code = db.Column(db.String(35), db.ForeignKey("language.code"), nullable=False)
     title = db.Column(db.Text, nullable=False)
+    version = db.Column(db.Integer, nullable=False, server_default="1")
+    published_revision_id = db.Column(db.Integer, db.ForeignKey(
+        "publication_revision.id", name="fk_live_revision", use_alter=True, ondelete="SET NULL"))
+    published_revision = db.relationship("PublicationRevision", foreign_keys=[published_revision_id],
+                                         post_update=True)
     slug = db.Column(db.String(255), nullable=False)
     content = db.Column(db.JSON().with_variant(JSONB(), "postgresql"), nullable=False)
 
     publication = db.relationship("Publication", back_populates="translations")
     language = db.relationship("Language", back_populates="translations")
     revisions = db.relationship("PublicationRevision", back_populates="translation",
+                                foreign_keys="PublicationRevision.translation_id",
                                 cascade="all, delete-orphan", passive_deletes=True)
+    media = db.relationship("Media", secondary="translation_media")

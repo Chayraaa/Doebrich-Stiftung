@@ -62,4 +62,9 @@ def init_security(app):
         view = app.view_functions[rule.endpoint]
         if getattr(view, "is_public", False):
             return
+        if rule.endpoint in {"media.content", "media.download"}:
+            from .services.publications.workflow import public_media
+            media_id = request.view_args["media_id"]
+            if media_id <= 2147483647 and public_media(media_id):
+                return
         return authorize(view)
