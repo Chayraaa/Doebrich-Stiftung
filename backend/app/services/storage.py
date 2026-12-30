@@ -2,7 +2,10 @@ from flask import current_app, g
 
 
 def get_bucket():
-    """Create the S3 resource only on first use in this app context."""
+    """Return the configured S3 bucket for the current Flask application context.
+
+    Raise RuntimeError if the S3 configuration is incomplete.
+    """
     if "storage_bucket" not in g:
         config = current_app.config
         required = ("S3_ENDPOINT_URL", "S3_ACCESS_KEY", "S3_SECRET_KEY", "S3_BUCKET")

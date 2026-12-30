@@ -10,7 +10,12 @@ from ..models import LoginRateLimit as Limit
 
 
 def reserve(scope, value, seconds, maximum):
-    """Reserve a slot atomically, including concurrent in-flight attempts."""
+    """Reserve one attempt for the given scope and value.
+
+    The limit is defined by the maximum attempt count and window size in seconds.
+    Commit the transaction and return a slot for refund(), or None if the limit
+    has been reached.
+    """
     key = hmac.digest(current_app.secret_key.encode(), f"{scope}:{value}".encode(), "sha256").hex()
     now = datetime.now(timezone.utc)
     expiry = now + timedelta(seconds=seconds)
@@ -29,6 +34,10 @@ def reserve(scope, value, seconds, maximum):
 
 
 def refund(slot):
+    """Release a reserved attempt in its original rate-limit window.
+
+    The caller must commit the change.
+    """
     key, window = slot
     db.session.execute(db.update(Limit).where(
         Limit.key_hash == key, Limit.expires_at == window

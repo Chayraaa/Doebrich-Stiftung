@@ -8,6 +8,10 @@ from ..models import AuditLog, User, UserSession
 
 
 def expired(user):
+    """Return True if the initial password has expired or has no issue date.
+
+    Always return False for passwords chosen by the user.
+    """
     if not user.must_change_password:
         return False
     if not user.password_changed_at:
@@ -17,15 +21,28 @@ def expired(user):
 
 
 def locked_user(user_id):
+    """Fetch the user and lock the record until the transaction ends.
+
+    Return None if the user ID does not exist.
+    """
     return db.session.scalar(db.select(User).filter_by(id=user_id)
                              .with_for_update(of=User).execution_options(populate_existing=True))
 
 
 def audit(user, action):
+    """Record the current user's action on the target account.
+
+    The audit entry is saved on the next commit.
+    """
     db.session.add(AuditLog(actor_user_id=current_user.id, target_user_id=user.id, action=action))
 
 
 def set_password(user, password, temporary):
+    """Change the password, revoke all sessions, and log the change.
+
+    If temporary is True, require a password change after login. The caller
+    is responsible for validating the password and committing the transaction.
+    """
     now = datetime.now(timezone.utc)
     user.password = hash_password(password)
     user.password_changed_at = now
@@ -38,6 +55,11 @@ def set_password(user, password, temporary):
 
 
 def issue_initial(user=None, **attributes):
+    """Create an account from the supplied attributes or reset an existing user's password.
+
+    Commit the change and return the account details, plaintext initial password,
+    and validity period for one-time display.
+    """
     password = current_app.config["PASSWORD_POLICY"].generate()
     if user is None:
         store = current_app.extensions["security"].datastore

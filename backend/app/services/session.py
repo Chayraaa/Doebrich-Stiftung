@@ -10,6 +10,10 @@ from ..models import LoginRateLimit, UserSession
 
 
 def cleanup_expired():
+    """Remove expired or revoked sessions and expired rate-limit counters.
+
+    The caller must commit the deletions.
+    """
     now = datetime.now(timezone.utc)
     idle = timedelta(minutes=current_app.config["SESSION_IDLE_TIMEOUT_MINUTES"])
     db.session.execute(db.delete(UserSession).where(
@@ -19,10 +23,15 @@ def cleanup_expired():
 
 
 def digest():
+    """Return the hash of the current session token for database lookups."""
     return hashlib.sha256(session.get("sid", "").encode()).hexdigest()
 
 
 def revoke():
+    """Log out the user, clear the session, and revoke the current token.
+
+    The caller must commit the revocation.
+    """
     if "sid" in session:
         db.session.execute(db.update(UserSession).where(
             UserSession.token_hash == digest()
@@ -32,6 +41,10 @@ def revoke():
 
 
 def start(user):
+    """Replace the current session with a new session for the given user.
+
+    Commit the transaction on success. Raise RuntimeError if login fails.
+    """
     revoke()
     if secrets.randbelow(10) == 0:
         cleanup_expired()
@@ -46,6 +59,11 @@ def start(user):
 
 
 def valid(user):
+    """Return True if the current session belongs to the user and is still valid.
+
+    For valid sessions, update and commit the last activity timestamp at the
+    configured interval.
+    """
     now = datetime.now(timezone.utc)
     idle = timedelta(minutes=current_app.config["SESSION_IDLE_TIMEOUT_MINUTES"])
     interval = timedelta(seconds=current_app.config["SESSION_ACTIVITY_UPDATE_SECONDS"])
