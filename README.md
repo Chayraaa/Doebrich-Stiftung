@@ -169,6 +169,50 @@ und `npm test` ausführen. Für vorhandenes Edge alternativ in PowerShell
 `$env:BROWSER_CHANNEL = 'msedge'` setzen. Die Tests starten einen eigenen
 Vite-Server und simulieren die API.
 
+## Stammdaten
+
+Die Seiten `/churches`, `/scholarship-recipients`, `/countries` und `/languages`
+sind mit dem jeweiligen Leserecht sichtbar. Jede Ressource hat getrennte
+Rechte für `read`, `create`, `update` und `delete`. Die Präfixe sind
+`churches`, `scholarship_recipients`, `countries` und `languages`.
+
+| Ressource | Liste und Anlage (GET, POST) | Einzelzugriff (GET, PATCH, DELETE) |
+| --- | --- | --- |
+| Kirchen | `/api/churches` | `/api/churches/{ident}` |
+| Stipendiaten | `/api/scholarship-recipients` | `/api/scholarship-recipients/{ident}` |
+| Länder | `/api/countries` | `/api/countries/{country_id}` |
+| Sprachen | `/api/languages` | `/api/languages/{code}` |
+
+Kirchen und Stipendiaten brauchen ein Land. Die Länderauswahl verwendet
+`countries.read`. Für Stipendiaten sind Vorname und Land erforderlich.
+Nachname und unbekannte Zeitangaben dürfen leer bleiben. Pro Zeitpunkt wird
+entweder das genaue Datum (`scholarship_start`, `scholarship_end`) oder das
+Jahr (`scholarship_start_year`, `scholarship_end_year`) gespeichert.
+`is_former` hält die Zuordnung unabhängig von fehlenden Datumsangaben fest. Für das Verknüpfen von Logos und Profilbildern
+ist `media.read` erforderlich, für neue Uploads zusätzlich `media.create`.
+Einträge mit Kircheninfos oder Stipendiatenprofilen können erst nach Aufheben
+der Verknüpfung gelöscht werden. Die redaktionellen Rechte bleiben getrennt.
+Das Aktivitätsprotokoll zeigt aktuelle Namen nur mit dem jeweiligen Leserecht.
+Es speichert keine Kopie des Namens oder des Förderzeitraums.
+
+Bei Ländern und Sprachen schlägt die Oberfläche Namen anhand lokaler ISO-Listen vor.
+Die Suche akzeptiert deutsche und englische Namen sowie Eigenbezeichnungen
+von Sprachen. Weitere Sprachvarianten wie `pt-BR` können manuell ergänzt werden.
+Neue Sprachen erscheinen standardmäßig am Ende. Die Sortierung per Ziehen
+oder Tastatur sendet alle Sprachcodes einschließlich inaktiver Einträge als
+`{"codes":["de","es","en"]}` an `PUT /api/languages/order` und benötigt
+`languages.update`.
+
+Die Verwaltung lädt mit `GET /api/languages?include_inactive=true` auch
+inaktive Sprachen und die Sortierposition. Die aktive Auswahl bleibt für
+angemeldete Redakteure ohne Verwaltungsrecht verfügbar. Die Sprachcodes
+sind nach der Anlage fest. Zum Wechsel der Standardsprache wird bei der
+neuen aktiven Sprache `is_default` auf `true` gesetzt. Dieser Wechsel erfordert
+`languages.update`, auch beim Anlegen einer Sprache. Deaktivieren blendet
+veröffentlichte Übersetzungen aus, bis die Sprache wieder aktiviert wird.
+Das Löschen verknüpfter Einträge sowie das Löschen oder Deaktivieren der
+Standardsprache schlägt mit HTTP 409 fehl.
+
 ## Medien im Editor
 
 Alle Medienrouten erfordern aktuell eine Sitzung. Die Rechte gelten für den
@@ -417,8 +461,11 @@ erDiagram
         integer country_id FK
         integer profile_picture_id FK "nullable"
         varchar(255) first_name
-        varchar(255) last_name
-        date scholarship_start
+        varchar(255) last_name "nullable"
+        date scholarship_start "nullable"
+        integer scholarship_start_year "nullable"
+        integer scholarship_end_year "nullable"
+        boolean is_former
         date scholarship_end "nullable"
     }
     translation_media {

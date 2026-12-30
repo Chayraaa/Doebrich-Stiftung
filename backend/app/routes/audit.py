@@ -3,7 +3,7 @@ from flask_security import current_user
 from sqlalchemy.orm import aliased
 
 from ..extensions import db
-from ..models import AuditLog, User
+from ..models import AuditLog, Church, ScholarshipRecipient, User
 from ..permissions import Permission
 from ..security import requires
 from ..services.users import can_list_users
@@ -73,4 +73,18 @@ def entries():
         if len(changes.get(row.id, [])) > 1:
             item["changes"] = changes[row.id]
         items.append(item)
+    for prefix, permission, model, label in (
+        ("church.", Permission.CHURCHES_READ, Church, Church.name),
+        ("recipient.", Permission.SCHOLARSHIP_RECIPIENTS_READ, ScholarshipRecipient,
+         db.func.trim(ScholarshipRecipient.first_name + " " + db.func.coalesce(ScholarshipRecipient.last_name, ""))),
+    ):
+        if not current_user.has_permission(permission):
+            continue
+        records = [item for item in items if item["action"].startswith(prefix)]
+        if records:
+            ids = [int(item["action"].split(":")[1]) for item in records]
+            names = dict(db.session.execute(db.select(model.id, label).where(model.id.in_(ids))).all())
+            for item, ident in zip(records, ids):
+                if ident in names:
+                    item["record_name"] = names[ident]
     return {"items": items, "total": total}, 200, {"Cache-Control": "no-store"}

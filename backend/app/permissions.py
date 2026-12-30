@@ -2,6 +2,22 @@ from enum import StrEnum
 
 
 class Permission(StrEnum):
+    CHURCHES_READ = "churches.read"
+    CHURCHES_CREATE = "churches.create"
+    CHURCHES_UPDATE = "churches.update"
+    CHURCHES_DELETE = "churches.delete"
+    SCHOLARSHIP_RECIPIENTS_READ = "scholarship_recipients.read"
+    SCHOLARSHIP_RECIPIENTS_CREATE = "scholarship_recipients.create"
+    SCHOLARSHIP_RECIPIENTS_UPDATE = "scholarship_recipients.update"
+    SCHOLARSHIP_RECIPIENTS_DELETE = "scholarship_recipients.delete"
+    COUNTRIES_READ = "countries.read"
+    COUNTRIES_CREATE = "countries.create"
+    COUNTRIES_UPDATE = "countries.update"
+    COUNTRIES_DELETE = "countries.delete"
+    LANGUAGES_READ = "languages.read"
+    LANGUAGES_CREATE = "languages.create"
+    LANGUAGES_UPDATE = "languages.update"
+    LANGUAGES_DELETE = "languages.delete"
     AUDIT_READ = "audit.read"
     MEDIA_CREATE = "media.create"
     MEDIA_READ = "media.read"
@@ -39,6 +55,11 @@ USER_LIST_PERMISSIONS = (
 
 # Suggested prerequisites for complete workflows in the admin UI.
 DEPENDENCIES = {
+    **{f"{kind}.{action}": [f"{kind}.read"] for kind in ("countries", "languages")
+       for action in ("create", "update", "delete")},
+    **{f"{kind}.{action}": [f"{kind}.read", "countries.read"]
+       for kind in ("churches", "scholarship_recipients") for action in ("create", "update")},
+    **{f"{kind}.delete": [f"{kind}.read"] for kind in ("churches", "scholarship_recipients")},
     "audit.read": ["users.read", "roles.read"],
     "users.assign_role": ["users.read", "roles.read"],
     **{f"users.{a}": ["users.read"] for a in ("update", "delete", "reset_password")},

@@ -53,19 +53,11 @@ def options():
         if not any(current_user.has_permission(f"{kind}.{action}")
                    for kind in kinds for action in ("create", "update")):
             continue
-        label = (model.first_name + " " + model.last_name
+        label = (db.func.trim(model.first_name + " " + db.func.coalesce(model.last_name, ""))
                  if model is ScholarshipRecipient else model.name)
         rows = db.session.execute(db.select(model.id, label).order_by(label, model.id))
         result[key] = [dict(id=ident, name=name) for ident, name in rows]
     return result
-
-
-@editor.get("/languages")
-@authenticated
-def languages():
-    query = db.select(Language).filter_by(active=True).order_by(Language.sort_order, Language.code)
-    return {"items": [dict(code=row.code, name=row.name, native_name=row.native_name,
-                           is_default=row.is_default) for row in db.session.scalars(query)]}
 
 
 @editor.get("/publications")

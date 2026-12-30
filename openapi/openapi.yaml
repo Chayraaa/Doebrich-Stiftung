@@ -57,6 +57,7 @@ paths:
                         actor_email: {type: string}
                         target_email: {type: string}
                         role_name: {type: string, nullable: true}
+                        record_name: {type: string}
                         changes:
                           type: array
                           items:
@@ -67,10 +68,286 @@ paths:
                         action: {type: string}
                         created_at: {type: string, format: date-time}
         '403': {description: Missing audit.read}
+  /api/churches:
+    get:
+      description: Requires churches.read
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {type: object, properties: {items: {type: array, items: {$ref: '#/components/schemas/Church'}}}}
+        default: {description: Request failed}
+    post:
+      description: Requires churches.create
+      parameters:
+        - {$ref: '#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChurchCreate'}
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Church'}
+        '409': {description: 'Record in use'}
+        default: {description: Request failed}
+  /api/churches/{ident}:
+    parameters:
+      - {name: ident, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 2147483647}}
+    get:
+      description: Requires churches.read
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Church'}
+        default: {description: Request failed}
+    patch:
+      description: Requires churches.update
+      parameters:
+        - {$ref: '#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChurchUpdate'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Church'}
+        '409': {description: 'Record in use'}
+        default: {description: Request failed}
+    delete:
+      description: Requires churches.delete
+      parameters:
+        - {$ref: '#/components/parameters/Csrf'}
+      responses:
+        '204':
+          description: Success
+        '409': {description: 'Record in use'}
+        default: {description: Request failed}
+  /api/scholarship-recipients:
+    get:
+      description: Requires scholarship_recipients.read
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {type: object, properties: {items: {type: array, items: {$ref: '#/components/schemas/ScholarshipRecipient'}}}}
+        default: {description: Request failed}
+    post:
+      description: Requires scholarship_recipients.create
+      parameters:
+        - {$ref: '#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ScholarshipRecipientCreate'}
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScholarshipRecipient'}
+        '409': {description: 'Record in use'}
+        default: {description: Request failed}
+  /api/scholarship-recipients/{ident}:
+    parameters:
+      - {name: ident, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 2147483647}}
+    get:
+      description: Requires scholarship_recipients.read
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScholarshipRecipient'}
+        default: {description: Request failed}
+    patch:
+      description: Requires scholarship_recipients.update
+      parameters:
+        - {$ref: '#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ScholarshipRecipientUpdate'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScholarshipRecipient'}
+        '409': {description: 'Record in use'}
+        default: {description: Request failed}
+    delete:
+      description: Requires scholarship_recipients.delete
+      parameters:
+        - {$ref: '#/components/parameters/Csrf'}
+      responses:
+        '204':
+          description: Success
+        '409': {description: 'Record in use'}
+        default: {description: Request failed}
+  /api/countries:
+    get:
+      description: Requires countries.read
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {type: object, properties: {items: {type: array, items: {$ref: '#/components/schemas/Country'}}}}
+        default: {description: Request failed}
+    post:
+      description: Requires countries.create
+      parameters:
+        - {$ref: '#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CountryCreate'}
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Country'}
+        '409': {description: 'Duplicate code, protected default or referenced record'}
+        default: {description: Request failed}
+  /api/countries/{country_id}:
+    parameters:
+      - {name: country_id, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 2147483647}}
+    get:
+      description: Requires countries.read
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Country'}
+        default: {description: Request failed}
+    patch:
+      description: Requires countries.update
+      parameters:
+        - {$ref: '#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CountryUpdate'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Country'}
+        '409': {description: 'Duplicate code, protected default or referenced record'}
+        default: {description: Request failed}
+    delete:
+      description: Requires countries.delete
+      parameters:
+        - {$ref: '#/components/parameters/Csrf'}
+      responses:
+        '204':
+          description: Success
+        '409': {description: 'Duplicate code, protected default or referenced record'}
+        default: {description: Request failed}
   /api/languages:
     get:
+      description: Active editor choices for authenticated users. Set include_inactive=true for management fields (requires languages.read).
+      parameters:
+        - {name: include_inactive, in: query, schema: {type: boolean}}
       responses:
-        '200': {description: OK}
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {type: object, properties: {items: {type: array, items: {$ref: '#/components/schemas/Language'}}}}
+        default: {description: Request failed}
+    post:
+      description: Requires languages.create
+      parameters:
+        - {$ref: '#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LanguageCreate'}
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Language'}
+        '409': {description: 'Duplicate code, protected default or referenced record'}
+        default: {description: Request failed}
+  /api/languages/order:
+    put:
+      description: Replace the order of all language codes, including inactive ones. Requires languages.update.
+      parameters:
+        - {$ref: '#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [codes]
+              properties:
+                codes: {type: array, uniqueItems: true, items: {type: string, minLength: 1, maxLength: 35}}
+      responses:
+        '204': {description: Language order saved}
+        '409': {description: Language list changed}
+        default: {description: Request failed}
+  /api/languages/{code}:
+    parameters:
+      - {name: code, in: path, required: true, schema: {type: string, maxLength: 35, pattern: '^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$'}}
+    get:
+      description: Requires languages.read
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Language'}
+        default: {description: Request failed}
+    patch:
+      description: Requires languages.update
+      parameters:
+        - {$ref: '#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LanguageUpdate'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Language'}
+        '409': {description: 'Duplicate code, protected default or referenced record'}
+        default: {description: Request failed}
+    delete:
+      description: Requires languages.delete
+      parameters:
+        - {$ref: '#/components/parameters/Csrf'}
+      responses:
+        '204':
+          description: Success
+        '409': {description: 'Duplicate code, protected default or referenced record'}
         default: {description: Request failed}
   /api/publications:
     get:
@@ -878,6 +1155,133 @@ components:
       additionalProperties: false
       required: [language_code, title, content]
       properties:
+    ChurchCreate:
+      type: object
+      additionalProperties: false
+      required: [country_id, name]
+      properties:
+        country_id: {type: integer, minimum: 1, maximum: 2147483647}
+        name: {type: string, minLength: 1, maxLength: 255}
+        abbreviation: {type: string, nullable: true, maxLength: 50}
+        logo_id: {type: integer, minimum: 1, maximum: 2147483647, nullable: true}
+    ChurchUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        country_id: {type: integer, minimum: 1, maximum: 2147483647}
+        name: {type: string, minLength: 1, maxLength: 255}
+        abbreviation: {type: string, nullable: true, maxLength: 50}
+        logo_id: {type: integer, minimum: 1, maximum: 2147483647, nullable: true}
+    Church:
+      type: object
+      additionalProperties: false
+      required: [country_id, name, abbreviation, logo_id, id, country_name]
+      properties:
+        country_id: {type: integer, minimum: 1, maximum: 2147483647}
+        name: {type: string, minLength: 1, maxLength: 255}
+        abbreviation: {type: string, nullable: true, maxLength: 50}
+        logo_id: {type: integer, minimum: 1, maximum: 2147483647, nullable: true}
+        id: {type: integer, minimum: 1, maximum: 2147483647}
+        country_name: {type: string, minLength: 1, maxLength: 255}
+    ScholarshipRecipientCreate:
+      type: object
+      additionalProperties: false
+      required: [country_id, first_name]
+      properties:
+        country_id: {type: integer, minimum: 1, maximum: 2147483647}
+        first_name: {type: string, minLength: 1, maxLength: 255}
+        last_name: {type: string, nullable: true, maxLength: 255}
+        scholarship_start: {type: string, format: date, nullable: true}
+        scholarship_start_year: {type: integer, minimum: 1, maximum: 9999, nullable: true}
+        scholarship_end_year: {type: integer, minimum: 1, maximum: 9999, nullable: true}
+        is_former: {type: boolean}
+        scholarship_end: {type: string, format: date, nullable: true}
+        profile_picture_id: {type: integer, minimum: 1, maximum: 2147483647, nullable: true}
+    ScholarshipRecipientUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        country_id: {type: integer, minimum: 1, maximum: 2147483647}
+        first_name: {type: string, minLength: 1, maxLength: 255}
+        last_name: {type: string, nullable: true, maxLength: 255}
+        scholarship_start: {type: string, format: date, nullable: true}
+        scholarship_start_year: {type: integer, minimum: 1, maximum: 9999, nullable: true}
+        scholarship_end_year: {type: integer, minimum: 1, maximum: 9999, nullable: true}
+        is_former: {type: boolean}
+        scholarship_end: {type: string, format: date, nullable: true}
+        profile_picture_id: {type: integer, minimum: 1, maximum: 2147483647, nullable: true}
+    ScholarshipRecipient:
+      type: object
+      additionalProperties: false
+      required: [country_id, first_name, last_name, scholarship_start, scholarship_end, profile_picture_id, id, country_name]
+      properties:
+        country_id: {type: integer, minimum: 1, maximum: 2147483647}
+        first_name: {type: string, minLength: 1, maxLength: 255}
+        last_name: {type: string, nullable: true, maxLength: 255}
+        scholarship_start: {type: string, format: date, nullable: true}
+        scholarship_start_year: {type: integer, minimum: 1, maximum: 9999, nullable: true}
+        scholarship_end_year: {type: integer, minimum: 1, maximum: 9999, nullable: true}
+        is_former: {type: boolean}
+        scholarship_end: {type: string, format: date, nullable: true}
+        profile_picture_id: {type: integer, minimum: 1, maximum: 2147483647, nullable: true}
+        id: {type: integer, minimum: 1, maximum: 2147483647}
+        country_name: {type: string, minLength: 1, maxLength: 255}
+    CountryCreate:
+      type: object
+      additionalProperties: false
+      required: [name, iso_code]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        iso_code: {type: string, minLength: 2, maxLength: 2, pattern: '^[a-zA-Z]{2}$'}
+    CountryUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        iso_code: {type: string, minLength: 2, maxLength: 2, pattern: '^[a-zA-Z]{2}$'}
+    Country:
+      type: object
+      additionalProperties: false
+      required: [id, name, iso_code]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        iso_code: {type: string, minLength: 2, maxLength: 2, pattern: '^[a-zA-Z]{2}$'}
+        id: {type: integer, minimum: 1, maximum: 2147483647}
+    LanguageCreate:
+      type: object
+      additionalProperties: false
+      required: [code, name, native_name]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        native_name: {type: string, minLength: 1, maxLength: 100}
+        active: {type: boolean}
+        is_default: {type: boolean}
+        sort_order: {type: integer, minimum: 0, maximum: 2147483647}
+        code: {type: string, maxLength: 35, pattern: '^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$'}
+    LanguageUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        native_name: {type: string, minLength: 1, maxLength: 100}
+        active: {type: boolean}
+        is_default: {type: boolean}
+        sort_order: {type: integer, minimum: 0, maximum: 2147483647}
+    Language:
+      type: object
+      additionalProperties: false
+      required: [code, name, native_name, is_default]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        native_name: {type: string, minLength: 1, maxLength: 100}
+        active: {type: boolean}
+        is_default: {type: boolean}
+        sort_order: {type: integer, minimum: 0, maximum: 2147483647}
+        code: {type: string, maxLength: 35, pattern: '^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$'}
         language_code: {type: string, maxLength: 35, minLength: 1}
         title: {type: string, pattern: '\S'}
         content: {type: object, required: [type], properties: {type: {type: string, enum: [doc]}, content: {type: array, items: {type: object}}}}
