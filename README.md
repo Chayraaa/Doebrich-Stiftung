@@ -182,6 +182,19 @@ erDiagram
         integer attempts
         timestamp_with_time_zone expires_at
     }
+    media {
+        integer id PK
+        integer uploaded_by FK
+        varchar(1024) object_key UK
+        text original_filename
+        varchar(255) mime_type
+        bigint size
+        integer width "nullable"
+        integer height "nullable"
+        text alt_text "nullable"
+        text copyright "nullable"
+        timestamp_with_time_zone created_at
+    }
     role {
         integer id PK
         varchar(80) name UK
@@ -229,6 +242,7 @@ erDiagram
     }
     user ||..o{ audit_logs : "actor_user_id"
     user ||..o{ audit_logs : "target_user_id"
+    user ||..o{ media : "uploaded_by"
     role |o..o{ roles_users : "role_id"
     user |o..o{ roles_users : "user_id"
     user ||..o{ user_sessions : "user_id"
@@ -419,7 +433,10 @@ erDiagram
 
 ### Medien, Satzungen und Startseite
 
-Dateien liegen im S3-Speicher. PostgreSQL verwaltet Metadaten und Verweise.
+Die Tabelle `media` ist bereits implementiert und oben vollständig abgebildet.
+Sie speichert die Dateigröße in Bytes und optionale Bildmaße in Pixeln.
+Der eindeutige Objektschlüssel verweist auf die Datei im S3-Speicher.
+Die folgenden Verknüpfungen sind geplant.
 Über `usage_type` kann dieselbe Datei in einer Übersetzung eingebettet und
 zugleich als Download angeboten werden. Die Startseitengalerie
 (`HomepageSlide`) ist ein optionaler Vorschlag aus dem Referenzchat.
@@ -428,16 +445,6 @@ zugleich als Download angeboten werden. Die Startseitengalerie
 erDiagram
     Media {
         int id PK
-        int uploaded_by FK
-        string object_key UK
-        string original_filename
-        string mime_type
-        bigint size
-        int width
-        int height
-        string alt_text
-        string copyright
-        datetime created_at
     }
     TranslationMedia {
         int translation_id PK, FK
@@ -456,7 +463,6 @@ erDiagram
         int sort_order
         boolean active
     }
-    user ||..o{ Media : hochgeladen
     PublicationTranslation ||--o{ TranslationMedia : verwendet
     Media ||--o{ TranslationMedia : eingebunden
     Media ||..o{ Statute : Dokument
