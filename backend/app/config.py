@@ -29,7 +29,8 @@ class Config:
     S3_ENDPOINT_URL = os.getenv("S3_ENDPOINT_URL")
     S3_ACCESS_KEY = os.getenv("S3_ACCESS_KEY")
     S3_SECRET_KEY = os.getenv("S3_SECRET_KEY")
-    S3_BUCKET = os.getenv("S3_BUCKET")
+    S3_MEDIA_BUCKET = os.getenv("S3_MEDIA_BUCKET") or os.getenv("S3_BUCKET")
+    S3_EXPLORER_BUCKET = os.getenv("S3_EXPLORER_BUCKET")
     S3_REGION = os.getenv("S3_REGION", "us-east-1")
 
     SQLALCHEMY_DATABASE_URI = os.getenv("DATABASE_URL") or URL.create(

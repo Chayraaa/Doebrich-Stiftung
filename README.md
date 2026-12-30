@@ -123,10 +123,17 @@ und S3_SECRET_KEY in .env mit eigenen lokalen Testwerten belegen.
 Für den gesamten Stack inklusive Speicher
 `docker compose --profile storage up --build` verwenden. Bei laufendem Backend
 genügt `docker compose up -d s3`. Mit `docker compose stop s3` bleibt das Volume
-s3data erhalten. SeaweedFS legt den Bucket stiftung-dev beim Start an.
+s3data erhalten. SeaweedFS legt beim Start zwei Buckets an.
 
-Im Flask-App-Kontext liefert `app.services.storage.get_bucket()` bei Bedarf
-den boto3-Bucket. Compose verwendet die Zugangsdaten aus .env und http://s3:8333.
+| Zweck | Variable | Entwicklung | Zugriff in `app.services.storage` |
+|---|---|---|---|
+| Backend-Dateien für `Media` | `S3_MEDIA_BUCKET` | `stiftung-dev` | `get_media_bucket()` |
+| Späterer Datei-Explorer | `S3_EXPLORER_BUCKET` | `stiftung-explorer-dev` | `get_explorer_bucket()` |
+
+Die Namen müssen verschieden sein. Beide Buckets verwenden denselben S3-Zugang.
+`get_bucket()` bleibt als Alias für den Medien-Bucket erhalten. Erst der Zugriff
+im Flask-App-Kontext initialisiert boto3. Bei externem S3 die Buckets vorab
+anlegen und Endpoint, Region, Namen und Zugangsdaten in der Umgebung setzen.
 Für ein lokal ausgeführtes Backend die S3-Werte aus compose.override.yaml
 in .env übernehmen und S3_ENDPOINT_URL=http://127.0.0.1:8333 setzen.
 Die Entwicklungszugänge ausschließlich für lokale Testdaten verwenden.
