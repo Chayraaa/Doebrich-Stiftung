@@ -107,6 +107,7 @@ paths:
       responses:
         '204':
           description: Deleted
+        '409': {description: Media is still in use}
         '400': {description: Invalid request}
         '401': {description: Login required}
         '403': {description: Forbidden}

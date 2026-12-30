@@ -9,8 +9,22 @@ from .Language import Language
 from .Publication import Publication, PublicationStatus
 from .PublicationTranslation import PublicationTranslation
 from .PublicationRevision import PublicationRevision
+from .FoundationNews import FoundationNews
+from .News import News
+from .TravelReport import TravelReport
+from .YearlyReport import YearlyReport
+from .Event import Event
+from .Revista import Revista
+from .Page import Page
+from .ChurchInformation import ChurchInformation
+from .ScholarshipProfile import ScholarshipProfile
+from .Country import Country
+from .Church import Church
+from .ScholarshipRecipient import ScholarshipRecipient
 
 __all__ = [
     "Role", "User", "UserSession", "LoginRateLimit", "AuditLog", "Media",
     "Language", "Publication", "PublicationStatus", "PublicationTranslation", "PublicationRevision",
+    "FoundationNews", "News", "TravelReport", "YearlyReport", "Event", "Revista", "Page",
+    "ChurchInformation", "ScholarshipProfile", "Country", "Church", "ScholarshipRecipient",
 ]

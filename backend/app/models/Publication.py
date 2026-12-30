@@ -1,5 +1,7 @@
 from enum import StrEnum
 
+from sqlalchemy.orm import declared_attr
+
 from ..extensions import db
 
 
@@ -7,6 +9,20 @@ class PublicationStatus(StrEnum):
     DRAFT = "draft"
     PUBLISHED = "published"
     ARCHIVED = "archived"
+
+
+class PublicationDetail:
+    """Share a publication's primary key with its type-specific record."""
+
+    publication_id = db.Column(db.Integer, db.ForeignKey("publication.id", ondelete="CASCADE"),
+                               primary_key=True)
+
+    @declared_attr
+    def publication(cls):
+        """Return the parent publication and expose its detail under the table name."""
+        return db.relationship("Publication", backref=db.backref(
+            cls.__tablename__, uselist=False, cascade="all, delete-orphan", passive_deletes=True,
+        ))
 
 
 class Publication(db.Model):

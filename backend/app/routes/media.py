@@ -1,6 +1,7 @@
 from botocore.exceptions import BotoCoreError, ClientError
 from flask import Blueprint, current_app, redirect, request
 from flask_security import current_user
+from sqlalchemy.exc import IntegrityError
 from werkzeug.exceptions import HTTPException, NotFound
 
 from ..extensions import db
@@ -82,7 +83,11 @@ def update(media_id):
 @media.delete("/api/media/<int:media_id>")
 @requires(Permission.MEDIA_DELETE)
 def delete(media_id):
-    service.delete(find(media_id, lock=True))
+    try:
+        service.delete(find(media_id, lock=True))
+    except IntegrityError:
+        db.session.rollback()
+        return {"error": "Media is still in use"}, 409
     return "", 204
 
 

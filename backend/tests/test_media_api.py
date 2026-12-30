@@ -109,6 +109,21 @@ def test_storage_failure_leaves_metadata_consistent(api):
     assert len(api.get("/api/media").json["items"]) == 1
 
 
+def test_referenced_thumbnail_cannot_be_deleted(api):
+    from app.models import News, Publication
+
+    response = upload(api)
+    with api.application.app_context():
+        db.session.execute(db.text("PRAGMA foreign_keys=ON"))
+        db.session.add(News(publication=Publication(author_id=response.json["uploaded_by"]),
+                            thumbnail_id=response.json["id"]))
+        db.session.commit()
+    assert api.delete(response.location).status_code == 409
+    assert api.get(response.location).status_code == 200
+    with api.application.app_context():
+        assert len(list(get_media_bucket().objects.all())) == 1
+
+
 def test_upload_limits(api):
     api.application.config["MEDIA_MAX_UPLOAD_MB"] = 1
     assert upload(api, file=(BytesIO(b"x" * (1024**2 + 1)), "file.pdf")).status_code == 413

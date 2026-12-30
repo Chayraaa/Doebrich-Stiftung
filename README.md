@@ -158,7 +158,8 @@ Die signierte Zieladresse ist bis zum Ablauf auch ohne Sitzung nutzbar.
 
 PATCH akzeptiert `alt_text` und `copyright` als JSON, null entfernt einen Wert.
 Eine neue Datei erhält eine neue ID. DELETE löscht Datei und Datensatz.
-Solange die Artikelzuordnung fehlt, gibt es keine Prüfung auf Verwendung.
+Bei referenzierten Vorschaubildern, Logos und Profilbildern antwortet DELETE mit HTTP 409.
+Verweise im Editorinhalt werden erst mit der Medienzuordnung berücksichtigt.
 
 Erlaubt sind JPEG, PNG, WebP (bis 32 Megapixel) und unverschlüsselte PDFs.
 Die Formatprüfung ist kein Virenscan. `MEDIA_MAX_UPLOAD_MB` begrenzt die Datei
@@ -237,6 +238,33 @@ erDiagram
         varchar(64) action
         timestamp_with_time_zone created_at
     }
+    church {
+        integer id PK
+        integer country_id FK
+        integer logo_id FK "nullable"
+        varchar(255) name
+        varchar(50) abbreviation "nullable"
+    }
+    church_information {
+        integer publication_id PK, FK
+        integer church_id FK
+    }
+    country {
+        integer id PK
+        varchar(100) name
+        varchar(2) iso_code UK
+    }
+    event {
+        integer publication_id PK, FK
+        timestamp_with_time_zone start_date
+        timestamp_with_time_zone end_date "nullable"
+        varchar(255) location "nullable"
+        integer thumbnail_id FK "nullable"
+    }
+    foundation_news {
+        integer publication_id PK, FK
+        integer thumbnail_id FK "nullable"
+    }
     language {
         varchar(35) code PK
         varchar(100) name
@@ -264,6 +292,18 @@ erDiagram
         text copyright "nullable"
         timestamp_with_time_zone created_at
     }
+    news {
+        integer publication_id PK, FK
+        integer thumbnail_id FK "nullable"
+    }
+    news_country {
+        integer publication_id PK, FK
+        integer country_id PK, FK
+    }
+    page {
+        integer publication_id PK, FK
+        varchar(100) identifier UK
+    }
     publication {
         integer id PK
         integer author_id FK
@@ -288,6 +328,11 @@ erDiagram
         varchar(255) slug
         jsonb content
     }
+    revista {
+        integer publication_id PK, FK
+        integer issue_number UK
+        integer release_year
+    }
     role {
         integer id PK
         varchar(80) name UK
@@ -298,6 +343,28 @@ erDiagram
     roles_users {
         integer user_id FK "nullable"
         integer role_id FK "nullable"
+    }
+    scholarship_profile {
+        integer publication_id PK, FK
+        integer recipient_id FK, UK
+    }
+    scholarship_recipient {
+        integer id PK
+        integer country_id FK
+        integer profile_picture_id FK "nullable"
+        varchar(255) first_name
+        varchar(255) last_name
+        date scholarship_start
+        date scholarship_end "nullable"
+    }
+    travel_report {
+        integer publication_id PK, FK
+        date travel_start "nullable"
+        date travel_end "nullable"
+    }
+    travel_report_country {
+        integer publication_id PK, FK
+        integer country_id PK, FK
     }
     user {
         integer id PK
@@ -335,17 +402,43 @@ erDiagram
         timestamp_with_time_zone expires_at
         timestamp_with_time_zone revoked_at "nullable"
     }
+    yearly_report {
+        integer publication_id PK, FK
+        integer year UK
+    }
     user ||..o{ audit_logs : "actor_user_id"
     user ||..o{ audit_logs : "target_user_id"
+    country ||..o{ church : "country_id"
+    media |o..o{ church : "logo_id"
+    church ||..o{ church_information : "church_id"
+    publication ||--o| church_information : "publication_id"
+    publication ||--o| event : "publication_id"
+    media |o..o{ event : "thumbnail_id"
+    publication ||--o| foundation_news : "publication_id"
+    media |o..o{ foundation_news : "thumbnail_id"
     user ||..o{ media : "uploaded_by"
+    publication ||--o| news : "publication_id"
+    media |o..o{ news : "thumbnail_id"
+    country ||--o{ news_country : "country_id"
+    news ||--o{ news_country : "publication_id"
+    publication ||--o| page : "publication_id"
     user ||..o{ publication : "author_id"
     user ||..o{ publication_revision : "author_id"
     publication_translation ||..o{ publication_revision : "translation_id"
     language ||..o{ publication_translation : "language_code"
     publication ||..o{ publication_translation : "publication_id"
+    publication ||--o| revista : "publication_id"
     role |o..o{ roles_users : "role_id"
     user |o..o{ roles_users : "user_id"
+    publication ||--o| scholarship_profile : "publication_id"
+    scholarship_recipient ||..o| scholarship_profile : "recipient_id"
+    country ||..o{ scholarship_recipient : "country_id"
+    media |o..o{ scholarship_recipient : "profile_picture_id"
+    publication ||--o| travel_report : "publication_id"
+    country ||--o{ travel_report_country : "country_id"
+    travel_report ||--o{ travel_report_country : "publication_id"
     user ||..o{ user_sessions : "user_id"
+    publication ||--o| yearly_report : "publication_id"
 ```
 <!-- schema:end -->
 
@@ -381,128 +474,35 @@ Veröffentlichung werden ihre Übersetzungen samt Revisionen mitgelöscht.
 Automatische Revisionen und die Auswahl der öffentlich sichtbaren Fassung
 gehören zum späteren Veröffentlichungsprozess.
 
-## Geplantes CMS
-
-Diese Entwürfe folgen dem [Referenzchat](https://chatgpt.com/share/6b34a39c-b068-83eb-aaeb-3e0d1d5a486e).
-Sie sind noch keine Migrationen. Wiederholte Tabellen zeigen jeweils nur die
-für den Ausschnitt benötigten Felder. `user` ist das bestehende Benutzerkonto.
-
 ### Veröffentlichungsarten
 
-Jede Veröffentlichung gehört fachlich zu genau einer der neun Untertabellen.
-Deren `publication_id` ist zugleich Primär- und Fremdschlüssel. Ein eigenes
-Typfeld entfällt. Die einzelnen Beziehungen erlauben jeweils null oder einen
-Eintrag. Die Exklusivität über alle Untertabellen hinweg soll die Anwendung
-beim Speichern in einer Transaktion sicherstellen.
+Gemäß [Referenzchat](https://chatgpt.com/share/6b34a39c-b068-83eb-aaeb-3e0d1d5a486e)
+hat jede Art eine eigene Tabelle. Der gemeinsame Primär- und Fremdschlüssel
+`publication_id` verbindet sie mit dem Redaktionskern. Die Modelle erlauben
+den Zugriff in beide Richtungen, z. B. `news.publication` und `publication.news`.
 
-```mermaid
-erDiagram
-    Publication {
-        int id PK
-    }
-    FoundationNews {
-        int publication_id PK, FK
-        int thumbnail_id FK
-    }
-    Publication ||--o| FoundationNews : spezialisiert
-    News {
-        int publication_id PK, FK
-        int thumbnail_id FK
-    }
-    Publication ||--o| News : spezialisiert
-    TravelReport {
-        int publication_id PK, FK
-        date travel_start
-        date travel_end
-    }
-    Publication ||--o| TravelReport : spezialisiert
-    YearlyReport {
-        int publication_id PK, FK
-        int year UK
-    }
-    Publication ||--o| YearlyReport : spezialisiert
-    Event {
-        int publication_id PK, FK
-        int thumbnail_id FK
-        datetime start_date
-        datetime end_date
-        string location
-    }
-    Publication ||--o| Event : spezialisiert
-    Revista {
-        int publication_id PK, FK
-        int issue_number UK
-        int release_year
-    }
-    Publication ||--o| Revista : spezialisiert
-    Page {
-        int publication_id PK, FK
-        string identifier UK
-    }
-    Publication ||--o| Page : spezialisiert
-    ChurchInformation {
-        int publication_id PK, FK
-        int church_id FK
-    }
-    Publication ||--o| ChurchInformation : spezialisiert
-    ScholarshipProfile {
-        int publication_id PK, FK
-        int recipient_id FK, UK
-    }
-    Publication ||--o| ScholarshipProfile : spezialisiert
-    Media ||..o{ FoundationNews : Vorschaubild
-    Media ||..o{ News : Vorschaubild
-    Media ||..o{ Event : Vorschaubild
-```
+| Modell | Spezifische Daten |
+|---|---|
+| FoundationNews | Optionales Vorschaubild |
+| News | Optionales Vorschaubild und Länder |
+| TravelReport | Reisezeitraum und Länder |
+| YearlyReport | Eindeutiges Berichtsjahr |
+| Event | Beginn, optionales Ende, Ort und Vorschaubild |
+| Revista | Eindeutige Ausgabennummer und Erscheinungsjahr |
+| Page | Eindeutiger sprachunabhängiger Bezeichner |
+| ChurchInformation | Verweis auf eine Partnerkirche |
+| ScholarshipProfile | Höchstens ein Profil pro geförderter Person |
 
-### Länder, Partnerkirchen und Stipendien
+Beim Löschen einer Veröffentlichung entfallen die zugehörigen Detaildaten und
+Länderverknüpfungen. Länder, Kirchen, geförderte Personen und Medien bleiben
+erhalten. `Country.iso_code` ist für zweistellige Ländercodes vorgesehen.
+Enddaten dürfen nicht vor dem jeweiligen Beginn liegen.
 
-Nachrichten und Reiseberichte können mehrere Länder betreffen. Die
-Länderzuordnung verweist jeweils auf die konkrete Veröffentlichungsart.
-Der Förderzeitraum bestimmt, ob eine Person aktuell oder ehemals gefördert wird.
+Der Primärschlüssel verhindert doppelte Einträge innerhalb einer Untertabelle.
+Die fachliche Regel „genau eine Art je Veröffentlichung“ über alle neun Tabellen
+hinweg muss der spätere Schreibservice in einer Transaktion sicherstellen.
 
-```mermaid
-erDiagram
-    Country {
-        int id PK
-        string name
-        string iso_code UK
-    }
-    Church {
-        int id PK
-        int country_id FK
-        int logo_id FK
-        string name
-        string abbreviation
-    }
-    ScholarshipRecipient {
-        int id PK
-        int country_id FK
-        int profile_picture_id FK
-        string first_name
-        string last_name
-        date scholarship_start
-        date scholarship_end
-    }
-    NewsCountry {
-        int publication_id PK, FK
-        int country_id PK, FK
-    }
-    TravelReportCountry {
-        int publication_id PK, FK
-        int country_id PK, FK
-    }
-    Country ||..o{ Church : Standort
-    Country ||..o{ ScholarshipRecipient : Herkunft
-    Church ||..o{ ChurchInformation : hat
-    ScholarshipRecipient ||..o| ScholarshipProfile : hat
-    Country ||--o{ NewsCountry : betrifft
-    News ||--o{ NewsCountry : betrifft
-    Country ||--o{ TravelReportCountry : betrifft
-    TravelReport ||--o{ TravelReportCountry : betrifft
-    Media ||..o{ Church : Logo
-    Media ||..o{ ScholarshipRecipient : Profilbild
-```
+## Geplantes CMS
 
 ### Medien, Satzungen und Startseite
 
