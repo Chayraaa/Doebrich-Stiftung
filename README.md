@@ -75,6 +75,31 @@ Proxy-Header für das konkrete Deployment eingerichtet sind.
 
 Für lokale HTTP-Entwicklung setzt Compose SESSION_COOKIE_SECURE auf false.
 
+## Rollen und Gruppen
+
+Eine Gruppe entspricht einer Rolle. Benutzer können mehrere Rollen haben.
+Die Berechtigungen aller zugeordneten Rollen gelten ab der nächsten Anfrage.
+Schreibende Aufrufe benötigen die Sitzung und den Header X-CSRF-Token.
+
+| Methode | Pfad | Recht |
+|---|---|---|
+| GET | /api/permissions, /api/roles, /api/roles/{role_id} | roles.read |
+| POST | /api/roles | roles.create |
+| PATCH | /api/roles/{role_id} | roles.update |
+| DELETE | /api/roles/{role_id} | roles.delete |
+| PUT, DELETE | /api/roles/{role_id}/permissions/{permission} | roles.manage_permissions |
+| PUT, DELETE | /api/users/{user_id}/roles/{role_id} | users.assign_role |
+
+POST nimmt z. B. `{"name":"Team","description":"Antragsbearbeitung"}` entgegen.
+Neue Rollen haben zunächst keine Rechte. PATCH ändert Name oder Beschreibung.
+PUT fügt ein einzelnes Recht oder eine Mitgliedschaft hinzu, DELETE entfernt sie.
+Beide benötigen dafür keinen Body. Wiederholte Aufrufe sind idempotent.
+
+Die Systemrolle admin und ihre Mitglieder sind vor Änderungen der Zuordnungen
+geschützt. Benutzer können ihre eigenen Rollen nicht zuweisen oder entfernen.
+Für Änderungen an einer Rolle müssen alle betroffenen Rechte selbst vorhanden
+sein. Entferne vor dem Löschen einer Rolle sämtliche Mitgliedschaften.
+
 ## Optionaler S3-Speicher für die Entwicklung
 
 Der normale Start lässt SeaweedFS aus. Vor der ersten Nutzung S3_ACCESS_KEY

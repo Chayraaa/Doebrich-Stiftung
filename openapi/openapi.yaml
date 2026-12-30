@@ -3,6 +3,201 @@ info:
   title: Doebrich-Stiftung API
   version: 0.1.0
 paths:
+  /api/permissions:
+    get:
+      description: Requires roles.read
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [permissions]
+                properties:
+                  permissions: {type: array, items: {type: string}}
+        '400': {description: Invalid request}
+        '401': {description: Login required}
+        '403': {description: Forbidden}
+  /api/roles:
+    get:
+      description: Requires roles.read
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [roles]
+                properties:
+                  roles: {type: array, items: {$ref: '#/components/schemas/Role'}}
+        '400': {description: Invalid request}
+        '401': {description: Login required}
+        '403': {description: Forbidden}
+    post:
+      description: Requires roles.create
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/RoleFields'
+                - {type: object, required: [name]}
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Role'
+        '400': {description: Invalid request}
+        '401': {description: Login required}
+        '403': {description: Forbidden}
+        '409': {description: Duplicate name or role still assigned}
+  /api/roles/{role_id}:
+    get:
+      description: Requires roles.read
+      parameters:
+        - name: role_id
+          in: path
+          required: true
+          schema: {type: integer, minimum: 1, maximum: 2147483647}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Role'
+        '400': {description: Invalid request}
+        '401': {description: Login required}
+        '403': {description: Forbidden}
+        '404': {description: Unknown role or user}
+    patch:
+      description: Requires roles.update
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - name: role_id
+          in: path
+          required: true
+          schema: {type: integer, minimum: 1, maximum: 2147483647}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/RoleFields'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Role'
+        '400': {description: Invalid request}
+        '401': {description: Login required}
+        '403': {description: Forbidden}
+        '404': {description: Unknown role or user}
+        '409': {description: Duplicate name or role still assigned}
+    delete:
+      description: Requires roles.delete
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - name: role_id
+          in: path
+          required: true
+          schema: {type: integer, minimum: 1, maximum: 2147483647}
+      responses:
+        '204':
+          description: Success
+        '400': {description: Invalid request}
+        '401': {description: Login required}
+        '403': {description: Forbidden}
+        '404': {description: Unknown role or user}
+        '409': {description: Duplicate name or role still assigned}
+  /api/roles/{role_id}/permissions/{permission}:
+    put:
+      description: Requires roles.manage_permissions
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - name: role_id
+          in: path
+          required: true
+          schema: {type: integer, minimum: 1, maximum: 2147483647}
+        - name: permission
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '204':
+          description: Success
+        '400': {description: Invalid request}
+        '401': {description: Login required}
+        '403': {description: Forbidden}
+        '404': {description: Unknown role or user}
+    delete:
+      description: Requires roles.manage_permissions
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - name: role_id
+          in: path
+          required: true
+          schema: {type: integer, minimum: 1, maximum: 2147483647}
+        - name: permission
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '204':
+          description: Success
+        '400': {description: Invalid request}
+        '401': {description: Login required}
+        '403': {description: Forbidden}
+        '404': {description: Unknown role or user}
+  /api/users/{user_id}/roles/{role_id}:
+    put:
+      description: Requires users.assign_role
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - name: user_id
+          in: path
+          required: true
+          schema: {type: integer, minimum: 1, maximum: 2147483647}
+        - name: role_id
+          in: path
+          required: true
+          schema: {type: integer, minimum: 1, maximum: 2147483647}
+      responses:
+        '204':
+          description: Success
+        '400': {description: Invalid request}
+        '401': {description: Login required}
+        '403': {description: Forbidden}
+        '404': {description: Unknown role or user}
+    delete:
+      description: Requires users.assign_role
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - name: user_id
+          in: path
+          required: true
+          schema: {type: integer, minimum: 1, maximum: 2147483647}
+        - name: role_id
+          in: path
+          required: true
+          schema: {type: integer, minimum: 1, maximum: 2147483647}
+      responses:
+        '204':
+          description: Success
+        '400': {description: Invalid request}
+        '401': {description: Login required}
+        '403': {description: Forbidden}
+        '404': {description: Unknown role or user}
   /api/users:
     post:
       description: Requires users.create. No roles are assigned.
@@ -156,6 +351,21 @@ components:
       required: true
       schema: {type: string}
   schemas:
+    RoleFields:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: {type: string, minLength: 1, maxLength: 80}
+        description: {type: string, nullable: true, maxLength: 255}
+    Role:
+      type: object
+      required: [id, name, description, permissions]
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        description: {type: string, nullable: true}
+        permissions: {type: array, items: {type: string}}
     Account:
       type: object
       required: [id, username, roles, must_change_password]

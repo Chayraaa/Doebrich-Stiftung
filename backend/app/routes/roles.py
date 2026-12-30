@@ -1,0 +1,152 @@
+from flask import Blueprint, request
+from flask_security import current_user
+from sqlalchemy.exc import IntegrityError
+
+from ..extensions import db
+from ..models import Role, User
+from ..permissions import Permission
+from ..security import requires
+from ..services.users import audit, locked_user
+
+roles = Blueprint("roles", __name__)
+missing = {"error": "Role not found"}, 404
+denied = {"error": "Forbidden"}, 403
+
+
+def serialize(role):
+    return dict(id=role.id, name=role.name, description=role.description,
+                permissions=sorted(role.permissions or []))
+
+
+def editable(role):
+    return role.name.casefold() != "admin" and all(
+        current_user.has_permission(p) for p in role.permissions or []
+    )
+
+
+def lock_role(role_id):
+    return db.session.get(Role, role_id, with_for_update={"of": Role}, populate_existing=True)
+
+
+def save(role, action, status):
+    if not role.name.strip() or role.name.strip().casefold() == "admin":
+        return {"error": "Invalid or reserved role name"}, 400
+    role.name = role.name.strip()
+    try:
+        db.session.flush()
+        audit(current_user, f"role.{action}:{role.id}")
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return {"error": "Role name already exists"}, 409
+    return serialize(role), status
+
+
+@roles.get("/permissions")
+@requires(Permission.ROLES_READ)
+def permissions():
+    return {"permissions": sorted(p.value for p in Permission)}
+
+
+@roles.get("/roles")
+@requires(Permission.ROLES_READ)
+def list_roles():
+    rows = db.session.scalars(db.select(Role).order_by(Role.name))
+    return {"roles": [serialize(role) for role in rows]}
+
+
+@roles.get("/roles/<int:role_id>")
+@requires(Permission.ROLES_READ)
+def read(role_id):
+    role = db.session.get(Role, role_id)
+    return serialize(role) if role else missing
+
+
+@roles.post("/roles")
+@requires(Permission.ROLES_CREATE)
+def create():
+    data = request.get_json()
+    role = Role(name=data["name"], description=data.get("description"), permissions=[])
+    db.session.add(role)
+    return save(role, "created", 201)
+
+
+@roles.patch("/roles/<int:role_id>")
+@requires(Permission.ROLES_UPDATE)
+def update(role_id):
+    role = lock_role(role_id)
+    if not role:
+        return missing
+    if not editable(role):
+        return denied
+    data = request.get_json()
+    role.name = data.get("name", role.name)
+    role.description = data.get("description", role.description)
+    return save(role, "updated", 200)
+
+
+@roles.delete("/roles/<int:role_id>")
+@requires(Permission.ROLES_DELETE)
+def delete(role_id):
+    role = lock_role(role_id)
+    if not role:
+        return missing
+    if not editable(role):
+        return denied
+    if db.session.scalar(db.select(User.id).where(User.roles.any(id=role_id)).limit(1)):
+        return {"error": "Role still assigned"}, 409
+    audit(current_user, f"role.deleted:{role_id}")
+    db.session.delete(role)
+    db.session.commit()
+    return "", 204
+
+
+@roles.route("/roles/<int:role_id>/permissions/<permission>", methods=["PUT", "DELETE"])
+@requires(Permission.ROLES_MANAGE_PERMISSIONS)
+def change_permission(role_id, permission):
+    if permission not in {p.value for p in Permission}:
+        return {"error": "Unknown permission"}, 400
+    role = lock_role(role_id)
+    if not role:
+        return missing
+    if not editable(role) or not current_user.has_permission(permission):
+        return denied
+    grant = request.method == "PUT"
+    values = set(role.permissions or [])
+    if (permission in values) != grant:
+        if grant:
+            values.add(permission)
+        else:
+            values.discard(permission)
+        role.permissions = sorted(values)
+        action = "grant" if grant else "revoke"
+        audit(current_user, f"{action}:{role_id}:{permission}")
+        db.session.commit()
+    return "", 204
+
+
+@roles.route("/users/<int:user_id>/roles/<int:role_id>", methods=["PUT", "DELETE"])
+@requires(Permission.USERS_ASSIGN_ROLE)
+def membership(user_id, role_id):
+    if user_id == current_user.id:
+        return denied
+    role = lock_role(role_id)
+    if not role:
+        return missing
+    if not editable(role):
+        return denied
+    user = locked_user(user_id)
+    if not user:
+        return {"error": "User not found"}, 404
+    if user.has_role("admin"):
+        return denied
+    assign = request.method == "PUT"
+    if user.has_role(role.name) != assign:
+        if assign:
+            user.roles.append(role)
+        else:
+            user.roles.remove(role)
+        action = "assigned" if assign else "removed"
+        audit(user, f"role.{action}:{role_id}")
+        db.session.commit()
+    return "", 204

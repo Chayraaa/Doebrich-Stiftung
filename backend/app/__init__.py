@@ -8,6 +8,7 @@ from .validation import init_validation
 from .routes.main import main
 from .routes.auth import auth
 from .routes.users import users
+from .routes.roles import roles
 from . import cli
 
 
@@ -24,5 +25,6 @@ def create_app(config=None):
     app.cli.add_command(cli.security)
     app.register_blueprint(auth, url_prefix="/api/auth")
     app.register_blueprint(users, url_prefix="/api/users")
+    app.register_blueprint(roles, url_prefix="/api")
     app.register_blueprint(main, url_prefix="/api")
     return app
