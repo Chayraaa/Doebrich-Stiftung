@@ -32,6 +32,9 @@ services:
   frontend:
     environment:
       API_TARGET: http://backend:5000
+      # Docker Desktop may miss filesystem events on Windows bind mounts.
+      CHOKIDAR_USEPOLLING: "true"
+      CHOKIDAR_INTERVAL: "500"
     build:
       context: ./frontend
       target: development
