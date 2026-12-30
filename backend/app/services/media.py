@@ -1,11 +1,16 @@
+from io import BytesIO
 from pathlib import PurePosixPath
+from tempfile import SpooledTemporaryFile
+from threading import Lock
+from shutil import copyfileobj
 from urllib.parse import quote
 from uuid import uuid4
 
 import av
 from botocore.exceptions import BotoCoreError, ClientError
 from flask import current_app, url_for
-from PIL import Image
+from PIL import Image, ImageOps
+from werkzeug.exceptions import NotFound
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 from werkzeug.exceptions import BadRequest, RequestEntityTooLarge, ServiceUnavailable, UnsupportedMediaType
@@ -125,7 +130,9 @@ def delete(item):
     key = item.object_key
     db.session.delete(item)
     db.session.flush()
-    get_media_bucket().Object(key).delete()
+    bucket = get_media_bucket()
+    bucket.Object(key).delete()
+    bucket.Object(preview_key(key)).delete()
     db.session.commit()
 
 
@@ -148,3 +155,53 @@ def link(item, download=False, method="GET"):
 def open_pdf(item):
     """Open a private PDF stream for the authenticated editor preview."""
     return get_media_bucket().Object(item.object_key).get()["Body"]
+
+
+_pdf_lock = Lock()
+
+
+def preview_key(key):
+    """Return a versioned cache key tied to the immutable source object."""
+    return f"thumbnails/v1/{key}.webp"
+
+
+def first_page(stream):
+    """Rasterize the first PDF page at a bounded size, serializing PDFium calls."""
+    import pypdfium2 as pdfium
+
+    with _pdf_lock:
+        try:
+            with pdfium.PdfDocument(stream) as document:
+                page = document[0]
+                scale = 760 / max(page.get_size())
+                return page.render(scale=scale).to_pil().copy()
+        except (pdfium.PdfiumError, ValueError, IndexError, ZeroDivisionError) as exc:
+            raise NotFound() from exc
+
+
+def thumbnail(item):
+    """Load or lazily cache an optimized preview after checking original media access."""
+    if not item.mime_type.startswith("image/") and item.mime_type != "application/pdf":
+        raise NotFound()
+    bucket = get_media_bucket()
+    target = bucket.Object(preview_key(item.object_key))
+    try:
+        return target.get()["Body"].read()
+    except ClientError as exc:
+        if exc.response["Error"]["Code"] not in ("NoSuchKey", "404"):
+            raise
+    with SpooledTemporaryFile(max_size=4 * 1024 * 1024) as stream:
+        with bucket.Object(item.object_key).get()["Body"] as source:
+            copyfileobj(source, stream)
+        stream.seek(0)
+        if item.mime_type == "application/pdf":
+            image = first_page(stream)
+        else:
+            image = Image.open(stream)
+            image.thumbnail((760, 760))
+            image = ImageOps.exif_transpose(image)
+        output = BytesIO()
+        image.save(output, "WEBP", quality=83)
+    data = output.getvalue()
+    target.put(Body=data, ContentType="image/webp", CacheControl="private, no-store")
+    return data

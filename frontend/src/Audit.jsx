@@ -4,8 +4,20 @@ import { actions, date, groups, t, useData } from './core'
 import { Load, Pager, SearchBox } from './ui'
 export default function Audit() {
   const events = {
-    ...Object.fromEntries(['upload', 'overwrite', 'copy', 'create_folder', 'move', 'delete', 'rename',
-      'purge', 'restore', 'download'].map(key => ['explorer.' + key, groups.explorer + ' · ' + actions[key]])),
+    ...Object.fromEntries(
+      [
+        'upload',
+        'overwrite',
+        'copy',
+        'create_folder',
+        'move',
+        'delete',
+        'rename',
+        'purge',
+        'restore',
+        'download',
+      ].map((key) => ['explorer.' + key, groups.explorer + ' · ' + actions[key]]),
+    ),
     'explorer.access': t('Ordnerfreigaben geändert', 'Folder access changed'),
     'explorer.preview': t('Dateivorschau geöffnet', 'File preview opened'),
     'church.created': t('Kirche angelegt', 'Church created'),
@@ -26,6 +38,18 @@ export default function Audit() {
     'user.deleted': t('Konto gelöscht', 'Account deleted'),
     'user.password_reset': t('Passwort zurückgesetzt', 'Password reset'),
     'user.password_changed': t('Passwort geändert', 'Password changed'),
+    'donations.updated': t('Spenden geändert', 'Donations updated'),
+    'funding.updated': t('Stipendienvergabe geändert', 'Scholarship rules updated'),
+    'site_settings.updated': t('Website-Angaben geändert', 'Website details updated'),
+    'foundation.updated': t('Stiftungsdaten geändert', 'Foundation details updated'),
+    'mandates.created': t('Mandat angelegt', 'Mandate created'),
+    'mandates.updated': t('Mandat geändert', 'Mandate updated'),
+    'mandates.deleted': t('Mandat gelöscht', 'Mandate deleted'),
+    'transparency.created': t('Transparenzbericht erstellt', 'Report created'),
+    'transparency.updated': t('Transparenzbericht geändert', 'Report updated'),
+    'transparency.deleted': t('Transparenzbericht gelöscht', 'Report deleted'),
+    'transparency.published': t('Transparenzbericht veröffentlicht', 'Report published'),
+    'transparency.unpublished': t('Transparenzbericht zurückgezogen', 'Report withdrawn'),
     'role.created': t('Rolle erstellt', 'Role created'),
     'role.updated': t('Rolle geändert', 'Role updated'),
     'role.deleted': t('Rolle gelöscht', 'Role deleted'),
@@ -52,7 +76,9 @@ export default function Audit() {
     const display = row[key + '_name']
     if (!username) return t('Kontodaten ausgeblendet', 'Account details hidden')
     if (!display) return username
-    return display + ' (@' + username + (row[key + '_email'] ? ' · ' + row[key + '_email'] : '') + ')'
+    return (
+      display + ' (@' + username + (row[key + '_email'] ? ' · ' + row[key + '_email'] : '') + ')'
+    )
   }
   return (
     <>
@@ -66,7 +92,9 @@ export default function Audit() {
         }}
       />
       <Load source={source}>
-        {source.data?.total === 0 && <p>{t('Keine Aktivitäten gefunden.', 'No activity found.')}</p>}
+        {source.data?.total === 0 && (
+          <p>{t('Keine Aktivitäten gefunden.', 'No activity found.')}</p>
+        )}
         {source.data?.items.map((row) => {
           const [event, role, p] = row.action.split(':'),
             [group, action] = p?.split('.') || []
@@ -98,7 +126,9 @@ export default function Audit() {
                     const [kind, , permission] = change.action.split(':')
                     return (
                       <div key={i} className="audit-change">
-                        <span className={kind === 'grant' ? 'granted' : 'revoked'}>{events[kind]}</span>
+                        <span className={kind === 'grant' ? 'granted' : 'revoked'}>
+                          {events[kind]}
+                        </span>
                         <span>{permissionName(permission)}</span>
                         <small>{new Date(change.created_at).toLocaleTimeString()}</small>
                       </div>
@@ -112,7 +142,11 @@ export default function Audit() {
             <div key={row.id} className="entry">
               <div>
                 <strong>{events[event] || event}</strong>
-                {(event.startsWith('country.') || event.startsWith('language.')) && role && ' · ' + role}
+                {(event.startsWith('transparency.') ||
+                  event.startsWith('country.') ||
+                  event.startsWith('language.')) &&
+                  role &&
+                  ' · ' + role}
                 {row.record_name && ' · ' + row.record_name}
                 {role && row.role_name && ' · ' + row.role_name}
                 {p && ' · ' + (groups[group] || group) + ' / ' + (actions[action] || action)}

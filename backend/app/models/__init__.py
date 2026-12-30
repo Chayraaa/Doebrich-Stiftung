@@ -1,4 +1,5 @@
 from .User import Role, User
+from .Foundation import Foundation, Mandate, TransparencyReport, WebsiteMedia, DonationSettings, FundingSettings, SiteSettings
 
 from .UserSession import UserSession
 from .LoginRateLimit import LoginRateLimit
@@ -24,6 +25,8 @@ from .ScholarshipRecipient import ScholarshipRecipient
 from .Explorer import ExplorerNode, ExplorerAccess, ExplorerVersion, ExplorerRemoval
 
 __all__ = [
+    "WebsiteMedia", "DonationSettings", "FundingSettings", "SiteSettings",
+    "Foundation", "Mandate", "TransparencyReport",
     "ExplorerNode", "ExplorerAccess", "ExplorerVersion", "ExplorerRemoval",
     "Role", "User", "UserSession", "LoginRateLimit", "AuditLog", "Media",
     "Language", "Publication", "PublicationStatus", "PublicationTranslation", "PublicationRevision",

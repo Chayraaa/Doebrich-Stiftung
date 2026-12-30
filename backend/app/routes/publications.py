@@ -6,7 +6,9 @@ from sqlalchemy.orm import defer
 from werkzeug.exceptions import BadRequest, Conflict, HTTPException, NotFound
 
 from ..extensions import db
-from ..models import Church, Country, ScholarshipRecipient
+from ..models import Church, Country, ScholarshipRecipient, User
+from ..services.users import can_list_users
+from ..services.publications.cards import card_data
 from ..models import Language, Publication, PublicationRevision as Revision
 from ..security import authenticated, public
 from ..services.publications import catalog, details, versions, workflow
@@ -43,15 +45,25 @@ def editing(pid, action="update"):
 @editor.get("/editor-options")
 @authenticated
 def options():
-    """Only expose choices for the publication types the editor can change."""
+    """Provide filter and editor choices for authorized publication types."""
     result = {}
+    catalog = request.args.get("scope") == "catalog"
+    if catalog and can_list_users(current_user):
+        result["users"] = [dict(id=u.id, first_name=u.first_name, last_name=u.last_name)
+                           for u in db.session.execute(db.select(User.id, User.first_name, User.last_name)
+                                                      .order_by(User.first_name, User.last_name, User.id))]
     for key, model, kinds in (
-        ("countries", Country, ("news", "travel_report")),
-        ("churches", Church, ("church_information",)),
+        ("countries", Country, ("news", "travel_report", "church_information", "scholarship_profile")),
+        ("churches", Church, ("church_information", "scholarship_profile")),
         ("recipients", ScholarshipRecipient, ("scholarship_profile",)),
     ):
+        if catalog and key == "recipients":
+            continue
+        if key == "countries" and not catalog:
+            kinds = ("news", "travel_report")
+        actions = ("read",) if catalog else ("create", "update")
         if not any(current_user.has_permission(f"{kind}.{action}")
-                   for kind in kinds for action in ("create", "update")):
+                   for kind in kinds for action in actions):
             continue
         label = (db.func.trim(model.first_name + " " + db.func.coalesce(model.last_name, ""))
                  if model is ScholarshipRecipient else model.name)
@@ -73,7 +85,7 @@ def create():
     kind = data["type"]
     details.require(kind, "create")
     with db.session.no_autoflush:
-        detail = details.MODELS[kind](publication=Publication(author_id=current_user.id))
+        detail = details.MODELS[kind](publication=Publication(author_id=current_user.id, editor_id=current_user.id))
         details.apply(detail, data["details"])
         db.session.add(detail)
         versions.save(detail, data["translation"])
@@ -234,18 +246,35 @@ def released(pid=None):
     if pid is not None:
         query = query.where(Publication.id == pid)
     if "language" in request.args:
-        query = query.where(Language.code == request.args["language"])
+        language = request.args["language"]
+        fallback = request.args.get("fallback")
+        if fallback and fallback != language:
+            preferred = (workflow.live_query().where(Language.code == language)
+                         .with_only_columns(Publication.id).correlate(None))
+            query = query.where((Language.code == language) |
+                                ((Language.code == fallback) & Publication.id.not_in(preferred)))
+        else:
+            query = query.where(Language.code == language)
     if "type" in request.args:
         model = details.MODELS[request.args["type"]]
         query = query.where(db.select(model.publication_id).where(model.publication_id == Publication.id).exists())
     query = query.order_by(Revision.published_at.desc(), Revision.id.desc())
     if pid is None:
-        query = query.options(defer(Revision.content))
         query = query.limit(int(request.args.get("limit", 30))).offset(int(request.args.get("offset", 0)))
     items = []
-    for row, code, identifier, kind in db.session.execute(query):
+    rows = db.session.execute(query).all()
+    cards = card_data(rows)
+    for row, code, identifier, kind in rows:
+        extra = cards[row.id]
+        if kind in {"event", "travel_report"}:
+            extra["excerpt"] = versions.event_excerpt(row.content, row.title)
+        elif kind in {"news", "foundation_news"}:
+            paragraphs = ["".join(child.get("text", "") for child in block.get("content", []))
+                          for block in row.content.get("content", []) if block["type"] == "paragraph"]
+            extra["excerpt"] = "\n".join(filter(None, paragraphs))[:420]
         items.append(dict(id=identifier, language_code=code, type=kind, title=row.title,
                           slug=row.slug, details=row.details, published_at=row.published_at.isoformat(),
+                          **extra,
                           **({"content": row.content} if pid is not None else {})))
     if pid is not None and not items:
         raise NotFound()

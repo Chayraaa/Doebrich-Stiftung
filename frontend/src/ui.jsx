@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom'
 import { useEffect, useRef } from 'react'
 import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react'
 import { t } from './core'
-export function Dialog({ title, close, children }) {
+export function Dialog({ title, close, children, className }) {
   const ref = useRef(null)
   const present = useIsPresent(),
     reduced = useReducedMotion()
@@ -18,6 +18,7 @@ export function Dialog({ title, close, children }) {
   }, [])
   return createPortal(
     <motion.dialog
+      className={className}
       initial={{ opacity: 0, y: reduced ? 0 : 6, scale: reduced ? 1 : 0.985 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: reduced ? 0 : 4, scale: reduced ? 1 : 0.99 }}

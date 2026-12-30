@@ -50,8 +50,8 @@ export async function uploadCover(files) {
   return upload(files[0], true)
 }
 
-export async function uploadBatch(files) {
+export async function uploadBatch(files, images = false) {
   const uploaded = []
-  for (const file of files) uploaded.push(await upload(file))
+  for (const file of files) uploaded.push(await upload(file, images))
   return uploaded
 }

@@ -1,4 +1,4 @@
-import { lazy } from 'react'
+import { lazy, useLayoutEffect } from 'react'
 import { useLocation, useNavigate, useParams, Navigate } from 'react-router-dom'
 import { useData, can, types } from './core'
 import { Load } from './ui'
@@ -10,6 +10,9 @@ export default function EditorRoute({ user }) {
     location = useLocation()
   const languages = useData('languages'),
     record = useData(id ? 'publications/' + id : null)
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0)
+  }, [])
   const source = id ? record : languages
   if (!languages.data || !source.data)
     return <Load source={languages.error ? languages : source.error ? source : {}} />
@@ -30,9 +33,11 @@ export default function EditorRoute({ user }) {
       initial={{ ...pub, language: code }}
       user={user}
       languages={langs}
-      back={() => navigate(state?.from || '/content')}
+      back={() => navigate(state?.from || '/content', { state: { scroll: state?.scroll } })}
       selectLanguage={(lang) =>
-        navigate((id ? '/editor/' + id : '/new/' + kind) + '/' + encodeURIComponent(lang), { state })
+        navigate((id ? '/editor/' + id : '/new/' + kind) + '/' + encodeURIComponent(lang), {
+          state,
+        })
       }
       created={(pid) =>
         navigate('/editor/' + pid + '/' + encodeURIComponent(code), { replace: true, state })

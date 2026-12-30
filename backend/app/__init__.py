@@ -6,6 +6,7 @@ from .security import init_security
 from .extensions import db, migrate
 from .validation import init_validation
 from .routes.reference import reference
+from .routes.foundation import foundation
 from .routes.main import main
 from .routes.media import media
 from .routes.explorer import explorer
@@ -34,6 +35,7 @@ def create_app(config=None):
     app.register_blueprint(users, url_prefix="/api/users")
     app.register_blueprint(roles, url_prefix="/api")
     app.register_blueprint(reference, url_prefix="/api")
+    app.register_blueprint(foundation, url_prefix="/api")
     app.register_blueprint(editor, url_prefix="/api")
     app.register_blueprint(audit, url_prefix="/api")
     app.register_blueprint(main, url_prefix="/api")

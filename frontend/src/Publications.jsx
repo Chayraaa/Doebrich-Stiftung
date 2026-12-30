@@ -1,13 +1,40 @@
 import { Select } from '@/components/ui/select'
 import { AnimatePresence } from 'motion/react'
 import { Button } from '@/components/ui/button'
-import { useState } from 'react'
+import { useState, useLayoutEffect } from 'react'
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Plus, Files } from 'lucide-react'
-import { can, date, statuses, t, types, useData } from './core'
-import { Dialog, Load, Pager, SearchBox } from './ui'
+import { can, date, statuses, t, types, useData, name } from './core'
+import { Dialog, Load, Pager, SearchBox, Visibility } from './ui'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { Visibility } from './ui'
-const size = 10
+import { useReactTable, getCoreRowModel, flexRender, functionalUpdate } from '@tanstack/react-table'
+import { FilterMenu, ColumnMenu, Chips } from './CatalogMenu'
+import { labels, defaultSort, sizes, cleanFilters, split, catalogQuery } from './catalogFilters'
+import './catalog.css'
+
+const positions = new Map()
+function useListScroll() {
+  const [location] = useState(useLocation())
+  useLayoutEffect(() => {
+    const key = location.key
+    const previous = history.scrollRestoration
+    history.scrollRestoration = 'manual'
+    window.scrollTo(0, positions.get(key) ?? location.state?.scroll ?? 0)
+    return () => {
+      positions.set(key, window.scrollY)
+      if (positions.size > 100) positions.delete(positions.keys().next().value)
+      history.scrollRestoration = previous
+    }
+  }, [location])
+}
+
+function readView(key, defaults) {
+  try {
+    return { ...defaults, ...JSON.parse(localStorage.getItem(key)), title: true }
+  } catch {
+    return defaults
+  }
+}
+
 export default function Publications({ user, kind, title }) {
   const tabs = {
     '': t('Alle', 'All'),
@@ -16,36 +43,167 @@ export default function Publications({ user, kind, title }) {
     archived: statuses.archived,
   }
   const add = t('Neuer Inhalt', 'New content')
-  const [filters, set] = useState({
-    type: kind,
-    language: '',
-    search: '',
-    status: '',
-    sort: '-updated_at',
-    page: 0,
-  })
   const [choose, menu] = useState(false)
   const navigate = useNavigate(),
     location = useLocation()
+  const raw = Object.fromEntries(new URLSearchParams(location.search))
+  const readable = Object.keys(types).filter((k) => can(user, k + '.read'))
+  const writable = Object.keys(types).filter(
+    (k) => can(user, k + '.create') && (!kind || k === kind),
+  )
+  const viewable = kind ? readable.includes(kind) : !!readable.length
+  const languages = useData('languages')
+  const langs = languages.data?.items || []
+  const options = useData(viewable ? 'editor-options?scope=catalog' : null)
+  const ctx = {
+    kind,
+    user,
+    langs,
+    readable,
+    options: options.data || {},
+    users: options.data?.users || [],
+  }
+  const filters = cleanFilters(ctx, raw)
+  const col = labels()
+  if (kind) delete col.type
+  if (kind && kind !== 'page') delete col.path
+  const prefKey = 'publication-columns:' + user.id + ':' + (kind || 'all')
+  const defaults = {
+    type: false,
+    created_at: false,
+    published_at: false,
+    author: false,
+    editor: false,
+    path: false,
+  }
+  const [visibility, setView] = useState(() => readView(prefKey, defaults))
+  const sort = Object.hasOwn(col, raw.sort?.replace(/^-/, '') || '') ? raw.sort : defaultSort
+  const sortId = sort.replace(/^-/, '')
+  const size = sizes.includes(+raw.size) ? +raw.size : 10
+  const page =
+    Number.isInteger(+raw.page) && +raw.page > 0 && +raw.page <= Math.floor(2147483647 / size)
+      ? +raw.page - 1
+      : 0
+  const status = Object.hasOwn(tabs, raw.status) ? raw.status : ''
+  // The router defers location updates. Keep keystrokes synchronous while results load.
+  const [search, setSearch] = useState(raw.search?.slice(0, 255) || '')
+  const state = { search, status, sort, page, size }
+  const list = useData(viewable ? catalogQuery(ctx, filters, state) : null, 180)
+  useListScroll()
+  function update(patch = {}, next = filters) {
+    const params = { ...state, page: 0, ...patch }
+    const query = new URLSearchParams(next)
+    for (const k of ['search', 'status']) if (params[k]) query.set(k, params[k])
+    if (params.page) query.set('page', params.page + 1)
+    if (params.size !== 10) query.set('size', params.size)
+    if (params.sort !== defaultSort) query.set('sort', params.sort)
+    navigate({ pathname: location.pathname, search: query.toString() }, { replace: true })
+  }
   function edit(item) {
+    positions.set(location.key, window.scrollY)
     navigate(
-      (item.id ? '/editor/' + item.id : '/new/' + item.type) + '/' + encodeURIComponent(item.language),
-      { state: { from: location.pathname } },
+      (item.id ? '/editor/' + item.id : '/new/' + item.type) +
+        '/' +
+        encodeURIComponent(item.language),
+      { state: { from: location.pathname + location.search, scroll: window.scrollY } },
     )
   }
-  const readable = Object.keys(types).filter((k) => can(user, k + '.read'))
-  const writable = Object.keys(types).filter((k) => can(user, k + '.create') && (!kind || k === kind))
-  const { page, ...params } = filters
-  const filter = (values) => set({ ...filters, page: 0, ...values })
-  const query = new URLSearchParams({ limit: size, offset: page * size })
-  for (const [k, v] of Object.entries(params)) if (v) query.set(k, v)
-  const languages = useData('languages')
-  const viewable = kind ? readable.includes(kind) : !!readable.length
-  const list = useData(viewable ? 'publications?' + query : null, 150)
-  const langs = languages.data?.items || []
+  function translation(pub) {
+    const preferred =
+      (filters.translation !== 'missing' && split(filters.languages)[0]) ||
+      langs.find((l) => l.is_default)?.code ||
+      'de'
+    return (
+      pub.translations.find((l) => l.language_code === preferred) ||
+      [...pub.translations].sort((a, b) => a.language_code.localeCompare(b.language_code))[0]
+    )
+  }
+  function saveView(next) {
+    const view = functionalUpdate(next, visibility)
+    setView(view)
+    localStorage.setItem(prefKey, JSON.stringify(view))
+    if (view[sortId] === false) update({ sort: defaultSort })
+  }
+  const visible = raw.sort ? { ...visibility, [sortId]: true } : visibility
+  const cells = {
+    title: (p) => (
+      <span>
+        <strong>{translation(p)?.title || '#' + p.id}</strong>
+        {p.type === 'page' && !visible.path ? (
+          <small>/{p.details.identifier?.replace(/^\//, '')}</small>
+        ) : !kind && visible.type === false ? (
+          <small>{types[p.type]}</small>
+        ) : null}
+      </span>
+    ),
+    type: (p) => types[p.type],
+    path: (p) => (p.details.identifier ? '/' + p.details.identifier.replace(/^\//, '') : '—'),
+    status: (p) => <span className={'status ' + p.status}>{statuses[p.status]}</span>,
+    languages: (p) => (
+      <span className="badges">
+        {p.translations.map((l) => (
+          <Visibility
+            key={l.id}
+            row={l}
+            active={langs.some((lang) => lang.code === l.language_code)}
+          />
+        ))}
+      </span>
+    ),
+    author: (p) => (p.author ? name(p.author) : '—'),
+    editor: (p) => (p.editor ? name(p.editor) : '—'),
+  }
+  const columns = Object.entries(col).map(([id, header]) => ({
+    id,
+    header,
+    accessorFn: (p) => p[id],
+    enableHiding: id !== 'title',
+    sortDescFirst: false,
+    cell: ({ row }) =>
+      cells[id] ? (
+        cells[id](row.original)
+      ) : (
+        <small>{row.original[id] ? date(row.original[id]) : '—'}</small>
+      ),
+  }))
+  const sorting = [{ id: sortId, desc: sort.startsWith('-') }]
+  const pagination = { pageIndex: page, pageSize: size }
+  // TanStack Table v8 exposes mutable accessors. Avoid memoizing its instance.
+  // oxlint-disable-next-line react/incompatible-library
+  const table = useReactTable({
+    data: list.data?.items || [],
+    columns,
+    getCoreRowModel: getCoreRowModel(),
+    getRowId: (p) => String(p.id),
+    manualSorting: true,
+    manualPagination: true,
+    manualFiltering: true,
+    enableSortingRemoval: false,
+    enableMultiSort: false,
+    state: { columnVisibility: visible, sorting, pagination },
+    rowCount: list.data?.total || 0,
+    onColumnVisibilityChange: (next) => saveView(functionalUpdate(next, visible)),
+    onSortingChange: (next) => {
+      const [s] = functionalUpdate(next, sorting)
+      update({ sort: (s.desc ? '-' : '') + s.id })
+    },
+    onPaginationChange: (next) => {
+      const p = functionalUpdate(next, pagination)
+      update({ page: p.pageIndex, size: p.pageSize })
+    },
+  })
+  const selected = split(filters.kinds)
+  const reset = () => {
+    setSearch('')
+    update({ search: '', status: '' }, {})
+  }
   function start(type) {
     menu(false)
-    edit({ type, language: filters.language || langs.find((l) => l.is_default)?.code || langs[0]?.code })
+    edit({
+      type,
+      language:
+        split(filters.languages)[0] || langs.find((l) => l.is_default)?.code || langs[0]?.code,
+    })
   }
   return (
     <>
@@ -55,7 +213,6 @@ export default function Publications({ user, kind, title }) {
           <Button
             size="lg"
             disabled={!langs.length}
-
             onClick={() => (writable.length === 1 ? start(writable[0]) : menu(true))}
           >
             <Plus />
@@ -65,7 +222,9 @@ export default function Publications({ user, kind, title }) {
         )}
       </header>
       <Load source={languages}>
-        {!langs.length && <p>{t('Keine aktive Sprache vorhanden.', 'No active language available.')}</p>}
+        {!langs.length && (
+          <p>{t('Keine aktive Sprache vorhanden.', 'No active language available.')}</p>
+        )}
       </Load>
       <AnimatePresence>
         {choose && (
@@ -83,101 +242,137 @@ export default function Publications({ user, kind, title }) {
         <>
           <div className="tabs">
             {Object.entries(tabs).map(([k, v]) => (
-              <button key={k} aria-pressed={params.status === k} onClick={() => filter({ status: k })}>
+              <button key={k} aria-pressed={status === k} onClick={() => update({ status: k })}>
                 {v}
               </button>
             ))}
           </div>
-          <div className="filters">
+          <div className="filters catalog-tools">
             <SearchBox
               label={t('Inhalte suchen', 'Search content')}
-              value={params.search}
-              onChange={(search) => filter({ search })}
+              value={search}
+              onChange={(value) => {
+                setSearch(value)
+                update({ search: value })
+              }}
             />
             {!kind && (
               <Select
-                label={t('Typ', 'Type')}
-                value={params.type}
-                onChange={(type) => filter({ type })}
-                options={[['', t('Typ', 'Type')], ...readable.map((k) => [k, types[k]])]}
+                label={col.type}
+                value={selected.length === 1 ? selected[0] : ''}
+                onChange={(kinds) => update({}, cleanFilters(ctx, { ...filters, kinds }))}
+                options={[
+                  [
+                    '',
+                    selected.length > 1 ? selected.length + ' ' + t('Typen', 'types') : col.type,
+                  ],
+                  ...readable.map((k) => [k, types[k]]),
+                ]}
               />
             )}
-            <Select
-              label={t('Sprache', 'Language')}
-              value={params.language}
-              onChange={(language) => filter({ language })}
-              options={[['', t('Sprache', 'Language')], ...langs.map((l) => [l.code, l.native_name])]}
+            <FilterMenu ctx={ctx} filters={filters} apply={(next) => update({}, next)} />
+            <ColumnMenu
+              table={table}
+              reset={() => {
+                saveView(defaults)
+                update({ sort: defaultSort })
+              }}
             />
           </div>
-          <div className="listing heading">
-            <span>{t('Titel', 'Title')}</span>
-            <span>Status</span>
-            <span>{t('Sprachen', 'Languages')}</span>
-            <button
-              className="icon"
-              onClick={() =>
-                filter({ sort: params.sort.startsWith('-') ? 'updated_at' : '-updated_at' })
-              }
-            >
-              {t('Geändert', 'Updated')}
-              {params.sort.startsWith('-') ? <ArrowDown /> : <ArrowUp />}
-            </button>
-          </div>
+          <Chips ctx={ctx} filters={filters} apply={(next) => update({}, next)} reset={reset} />
           <Load source={list}>
-            {list.data?.items.map((pub) => {
-              const preferred = params.language || langs.find((l) => l.is_default)?.code
-              const tr =
-                pub.translations.find((l) => l.language_code === preferred) ||
-                pub.translations.find((l) =>
-                  l.title.toLowerCase().includes(params.search.toLowerCase()),
-                ) ||
-                pub.translations[0]
-              return (
-                <button
-                  key={pub.id}
-                  className="listing"
-                  onClick={() => edit({ ...pub, language: tr?.language_code })}
-                >
-                  <span>
-                    <strong>{tr?.title || '#' + pub.id}</strong>
-                    <small>{types[pub.type]}</small>
-                  </span>
-                  <span className={'status ' + pub.status}>{statuses[pub.status]}</span>
-                  <span className="badges">
-                    {pub.translations.map((l) => (
-                      <Visibility
-                        key={l.id}
-                        row={l}
-                        active={langs.some((lang) => lang.code === l.language_code)}
-                      />
+            <div className="catalog-scroll">
+              <table className="catalog">
+                <thead>
+                  <tr>
+                    {table.getHeaderGroups()[0].headers.map(({ column: c }) => (
+                      <th
+                        key={c.id}
+                        aria-sort={
+                          c.getIsSorted() === 'asc'
+                            ? 'ascending'
+                            : c.getIsSorted() === 'desc'
+                              ? 'descending'
+                              : 'none'
+                        }
+                      >
+                        <button type="button" onClick={c.getToggleSortingHandler()}>
+                          {c.columnDef.header}
+                          {c.getIsSorted() &&
+                            (c.getIsSorted() === 'asc' ? <ArrowUp /> : <ArrowDown />)}
+                        </button>
+                      </th>
                     ))}
-                  </span>
-                  <small>{date(pub.updated_at)}</small>
-                  <ChevronRight />
-                </button>
-              )
-            })}
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {table.getRowModel().rows.map((row) => {
+                    const pub = row.original
+                    const open = () => edit({ ...pub, language: translation(pub)?.language_code })
+                    return (
+                      <tr key={row.id} onClick={open}>
+                        {row.getVisibleCells().map((cell) => (
+                          <td
+                            key={cell.id}
+                            data-column={cell.column.id}
+                            data-label={cell.column.columnDef.header}
+                          >
+                            {cell.column.id === 'title' ? (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  open()
+                                }}
+                              >
+                                {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                              </button>
+                            ) : (
+                              flexRender(cell.column.columnDef.cell, cell.getContext())
+                            )}
+                          </td>
+                        ))}
+                        <td>
+                          <ChevronRight />
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
             {list.data?.items.length === 0 && (
               <div className="empty">
                 <Files />
                 <h2>
-                  {params.search || params.status || params.language || params.type !== kind
+                  {search || status || Object.keys(filters).length
                     ? t('Keine Treffer', 'No matches')
                     : t('Noch keine Inhalte', 'No content yet')}
                 </h2>
                 {page > 0 && (
-                  <Button variant="outline" onClick={() => filter({})}>
+                  <Button variant="outline" onClick={() => update()}>
                     {t('Erste Seite', 'First page')}
                   </Button>
                 )}
               </div>
             )}
-            <Pager
-              page={page}
-              size={size}
-              total={list.data?.total}
-              setPage={(page) => set({ ...filters, page })}
-            />
+            <div className="catalog-pagination">
+              <Select
+                label={t('Einträge pro Seite', 'Entries per page')}
+                value={size}
+                options={sizes.map((n) => [n, n + t(' pro Seite', ' per page')])}
+                onChange={(v) => update({ size: +v })}
+              />
+              <Pager
+                page={page}
+                size={size}
+                total={list.data?.total}
+                setPage={(p) => {
+                  table.setPageIndex(p)
+                  window.scrollTo(0, 0)
+                }}
+              />
+            </div>
           </Load>
         </>
       )}

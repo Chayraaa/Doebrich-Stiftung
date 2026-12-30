@@ -43,6 +43,8 @@ class Publication(db.Model):
                            server_default=db.func.now(), onupdate=db.func.now())
     published_at = db.Column(db.DateTime(timezone=True))
 
-    author = db.relationship("User")
+    editor_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="SET NULL"))
+    editor = db.relationship("User", foreign_keys=[editor_id])
+    author = db.relationship("User", foreign_keys=[author_id])
     translations = db.relationship("PublicationTranslation", back_populates="publication",
                                    cascade="all, delete-orphan", passive_deletes=True)

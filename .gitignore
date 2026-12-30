@@ -13,6 +13,7 @@ secrets/
 *.sqlite*
 *.db
 *.dump
+/stiftungsarchiv-*.zip
 *.log
 .coverage
 htmlcov/

@@ -4,6 +4,7 @@ from sqlalchemy.orm import aliased
 
 from ..extensions import db
 from ..models import AuditLog, Church, ScholarshipRecipient, User
+from ..models.Foundation import Mandate
 from ..permissions import Permission
 from ..security import requires
 from ..services.users import can_list_users
@@ -83,6 +84,7 @@ def entries():
             item["changes"] = changes[row.id]
         items.append(item)
     for prefix, permission, model, label in (
+        ("mandates.", Permission.MANDATES_READ, Mandate, Mandate.name),
         ("church.", Permission.CHURCHES_READ, Church, Church.name),
         ("recipient.", Permission.SCHOLARSHIP_RECIPIENTS_READ, ScholarshipRecipient,
          db.func.trim(ScholarshipRecipient.first_name + " " + db.func.coalesce(ScholarshipRecipient.last_name, ""))),

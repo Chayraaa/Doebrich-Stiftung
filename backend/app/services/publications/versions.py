@@ -8,6 +8,7 @@ from werkzeug.exceptions import BadRequest, Conflict, NotFound
 from ...extensions import db
 from ...models import Language, Media, PublicationRevision as Revision, PublicationTranslation as Translation
 from ..media import describe
+from .galleries import embedded_image
 from .details import require, serialize
 
 
@@ -18,7 +19,7 @@ def slugify(title):
     return re.sub(r"[^\w]+", "-", value)[:255].strip("-") or "article"
 
 
-def media_ids(document):
+def media_ids(document, gallery_ids=None):
     """Collect media references from supported Tiptap nodes and reject malformed trees."""
     if document.get("type") != "doc":
         raise BadRequest("Expected a Tiptap document")
@@ -32,6 +33,12 @@ def media_ids(document):
         attrs = node.get("attrs", {})
         if not isinstance(children, list) or not isinstance(attrs, dict):
             raise BadRequest("Invalid node attributes or children")
+        if node["type"] == "gallery":
+            if len(children) < 2 or not all(embedded_image(child) for child in children):
+                raise BadRequest("A gallery requires at least two embedded images")
+            if gallery_ids is not None:
+                gallery_ids.update(child["attrs"].get("mediaId") for child in children
+                                   if type(child["attrs"].get("mediaId")) is int)
         stack.extend(children)
         if node["type"] in ("image", "file", "attachment"):
             ident = attrs.get("mediaId")
@@ -91,7 +98,10 @@ def save(detail, data, translation=None):
         translation.slug = slugify(translation.title)
     if "content" in data:
         translation.content = data["content"]
-        translation.media = referenced(media_ids(translation.content))
+        gallery_ids = set()
+        translation.media = referenced(media_ids(translation.content, gallery_ids))
+        if any(m.id in gallery_ids and not m.mime_type.startswith("image/") for m in translation.media):
+            raise BadRequest("Only images can be added to galleries")
     db.session.flush()
     if not data.get("autosave"):
         snapshot(detail, translation)
@@ -139,3 +149,31 @@ def revision_data(row, full=False):
     if full:
         result.update(content=row.content, slug=row.slug, details=row.details)
     return result
+
+
+def event_excerpt(document, title, limit=220):
+    """Build a short preview from the published report, without media or date headings."""
+    paragraphs = []
+    for block in document.get("content", []):
+        if block["type"] != "paragraph":
+            continue
+        text = "".join(" " if node["type"] == "hardBreak" else node.get("text", "")
+                       for node in block.get("content", []))
+        text = " ".join(text.split())
+        if not text or text == title or text.lower() == "weiterlesen":
+            continue
+        if not paragraphs and re.fullmatch(
+                r"(?:[0-9]{1,2}\.[0-9]{1,2}\.[0-9]{4}|(?:Stiftungsfest|Sommerfest|Stiftungstreffen) .{0,36}[0-9]{4}\)?)",
+                text):
+            continue
+        paragraphs.append(text)
+        if sum(map(len, paragraphs)) >= limit:
+            break
+    text = " ".join(paragraphs)
+    if len(text) <= limit:
+        return text
+    snippet = text[:limit - 1]
+    sentences = list(re.finditer(r"[.!?](?= )", snippet))
+    if sentences and sentences[-1].end() >= limit // 2:
+        return snippet[:sentences[-1].end()]
+    return snippet.rsplit(" ", 1)[0].rstrip(" ,;:–—-") + "…"

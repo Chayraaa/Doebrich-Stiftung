@@ -2,6 +2,23 @@ from enum import StrEnum
 
 
 class Permission(StrEnum):
+    DONATIONS_READ = "donations.read"
+    DONATIONS_UPDATE = "donations.update"
+    FUNDING_READ = "funding.read"
+    FUNDING_UPDATE = "funding.update"
+    SITE_SETTINGS_READ = "site_settings.read"
+    SITE_SETTINGS_UPDATE = "site_settings.update"
+    FOUNDATION_READ = "foundation.read"
+    FOUNDATION_UPDATE = "foundation.update"
+    MANDATES_READ = "mandates.read"
+    MANDATES_CREATE = "mandates.create"
+    MANDATES_UPDATE = "mandates.update"
+    MANDATES_DELETE = "mandates.delete"
+    TRANSPARENCY_READ = "transparency.read"
+    TRANSPARENCY_CREATE = "transparency.create"
+    TRANSPARENCY_UPDATE = "transparency.update"
+    TRANSPARENCY_DELETE = "transparency.delete"
+    TRANSPARENCY_PUBLISH = "transparency.publish"
     CHURCHES_READ = "churches.read"
     CHURCHES_CREATE = "churches.create"
     CHURCHES_UPDATE = "churches.update"
@@ -68,6 +85,8 @@ USER_LIST_PERMISSIONS = (
 
 # Suggested prerequisites for complete workflows in the admin UI.
 DEPENDENCIES = {
+    **{p.value: [p.split(".")[0] + ".read"] for p in Permission
+       if p.startswith(("donations.", "funding.", "site_settings.", "foundation.", "mandates.", "transparency.")) and not p.endswith(".read")},
     **{p.value: ["explorer.read"] for p in Permission
        if p.startswith("explorer.") and p != Permission.EXPLORER_READ},
     "explorer.copy": ["explorer.read", "explorer.download", "explorer.upload"],

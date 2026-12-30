@@ -64,6 +64,10 @@ def create():
 @requires(Permission.MEDIA_READ)
 def list_media():
     query = db.select(Media).order_by(Media.id.desc()).limit(request.args.get("limit", 30, int))
+    if request.args.get("pdf") == "true":
+        query = query.where(Media.mime_type == "application/pdf")
+    if query_text := request.args.get("q"):
+        query = query.where(Media.original_filename.icontains(query_text, autoescape=True))
     query = query.offset(request.args.get("offset", 0, int))
     return {"items": [service.describe(item) for item in db.session.scalars(query)]}
 
@@ -89,6 +93,12 @@ def delete(media_id):
         db.session.rollback()
         return {"error": "Media is still in use"}, 409
     return "", 204
+
+
+@media.get("/media/<int:media_id>/thumbnail")
+@requires(Permission.MEDIA_READ)
+def thumbnail(media_id):
+    return Response(service.thumbnail(find(media_id)), mimetype="image/webp")
 
 
 @media.get("/media/<int:media_id>")

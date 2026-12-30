@@ -137,10 +137,51 @@ Kontodaten folgen den Leserechten der Benutzerliste, Rollennamen erfordern
 `roles.read`. Neue Einträge speichern den Rollennamen zum Ereigniszeitpunkt.
 Für bestehende Einträge übernimmt die Migration die noch verfügbaren Namen.
 
+## Öffentliche Website
+
+Unter http://localhost:5173/ erscheint die deutsche Website im hellen Design.
+Die öffentliche Navigation verwendet `/de/…`. Bisherige Seitenadressen unter
+`/pages/de/…php` werden im Browser auf die neuen Seiten weitergeleitet.
+Der Link „Intern“ führt zur Anmeldung. Die öffentliche Website benötigt
+keine Sitzung und ruft ausschließlich die freigegebenen deutschen Revisionen
+über `/api/public/publications` ab. Die Kontaktaufnahme und die Anforderung
+der Revista erfolgen über das E-Mail-Programm des Besuchers.
+
+Die Startseite und `/de/aktuelles` verwenden die freigegebenen Meldungen
+und Veranstaltungen. Importierte Meldungen behalten das Datum aus der
+ersten Textzeile. Unter `/de/veroeffentlichungen` lassen sich Revista,
+Jahresberichte und Reiseberichte nach Typ und Jahr durchsuchen.
+`/de/profile` filtert Stipendienprofile nach Land und Förderstatus.
+Die Informationsseiten stehen in `frontend/src/website/Information.jsx`.
+Bei einer Aktualisierung des Finanzberichts auch die Jahreszahlen und
+Kennzahlen auf der Stiftungsseite prüfen.
+
+### Archiv und Medien
+
+Die auf der bisherigen Website veröffentlichten Texte und Seitenstrukturen
+stehen in `frontend/scripts/website.json`. Das Vite-Plugin
+`frontend/scripts/archive.mjs` erzeugt daraus einen Seitenindex, die Suchdaten
+und eine Datei je Artikel. Nach Änderungen am Archiv den Vite-Server neu starten.
+Die Artikel sind eine unabhängige Momentaufnahme. Das Zurückziehen einer
+Redaktionsfreigabe entfernt keinen eigenständigen Archivbeitrag. Bei der
+Übernahme eines Archivartikels in die Redaktion auch dessen alten Eintrag
+und die Verweise darauf überprüfen.
+
+**Vor der Abschaltung des Altservers den gesamten Ordner
+`frontend/public/archiv/` separat sichern.** Er enthält die öffentlich
+zugänglichen Bilder, Videos und Dokumente und wird von Git ignoriert.
+Keine privaten Explorer-Dateien dort ablegen. Bei einem neuen Checkout
+diesen Ordner vor dem Build aus der Sicherung wiederherstellen.
+Solange die bisherigen URLs noch erreichbar sind, kann
+`python frontend/scripts/mirror.py` mit Python 3 und curl fehlende Dateien
+aus `frontend/scripts/archiv.json` ergänzen. Das Skript überspringt vorhandene
+Dateien. Nach Abschaltung des Altservers ist die Sicherung erforderlich.
+Der Produktionsbuild kopiert die Medien nach `dist/archiv/`.
+
 ## Adminbereich
 
 Nach `docker compose up --build` ist die Verwaltung unter
-http://localhost:5173 erreichbar. Die Oberfläche folgt der Browsersprache
+http://localhost:5173/login erreichbar. Die Oberfläche folgt der Browsersprache
 (Deutsch oder Englisch) und zunächst dem Farbschema des Systems. Über
 DE/EN lässt sich die Oberfläche unabhängig von der Beitragssprache wechseln.
 Die Auswahl von Sprache und Farbschema bleibt lokal im Browser.
@@ -148,8 +189,8 @@ React Router stellt die Inhaltsliste unter `/content` und einzelne Typen
 unter `/content/{typ}` bereit. Der Editor verwendet `/editor/{id}/{sprache}`
 und `/new/{typ}/{sprache}`. Weitere Seiten sind `/account`, `/users`,
 `/roles`, `/roles/new`, `/roles/{id}` und `/audit`.
-Die gemeinsame Seitenvorschau bleibt bis zur Umsetzung des öffentlichen
-Layouts ausgeblendet. Die Details neben dem Editor gelten für alle Sprachen
+Die Seitenvorschau im Editor ist noch ausgeblendet.
+Die Details neben dem Editor gelten für alle Sprachen
 und werden beim manuellen Speichern übernommen.
 
 Die gemeinsamen shadcn/ui-Komponenten liegen in `frontend/src/components/ui`.
@@ -454,6 +495,21 @@ erDiagram
         varchar(100) name
         varchar(2) iso_code UK
     }
+    donations {
+        integer id PK
+        integer version
+        varchar(160) recipient
+        varchar(160) bank
+        varchar(160) iban
+        varchar(160) bic
+        varchar(160) purpose
+        varchar(160) capital_purpose
+        varchar(2000) receipt
+        varchar(2000) pdf_path
+        varchar(2000) portal_url
+        varchar(2000) gooding_url
+        varchar(2000) wecanhelp_url
+    }
     event {
         integer publication_id PK, FK
         timestamp_with_time_zone start_date
@@ -491,9 +547,44 @@ erDiagram
         integer uploaded_by FK
         timestamp_with_time_zone created_at
     }
+    foundation {
+        integer id PK
+        varchar(255) name
+        varchar(120) short_name
+        varchar(200) legal_form
+        date founded
+        varchar(180) street
+        varchar(12) postcode
+        varchar(100) city
+        varchar(120) contact
+        varchar(40) phone
+        varchar(254) email
+        varchar(254) revista_email
+        varchar(120) editorial_contact
+        varchar(150) tax_office
+        date tax_notice
+        date tax_from
+        date tax_until
+        integer version
+    }
     foundation_news {
         integer publication_id PK, FK
         integer thumbnail_id FK "nullable"
+    }
+    funding {
+        integer id PK
+        integer version
+        varchar(2000) overview
+        varchar(2000) application
+        varchar(2000) selection
+        varchar(2000) support
+        varchar(160) proposal_due
+        varchar(2000) proposal_text
+        varchar(160) annual_due
+        varchar(2000) annual_text
+        varchar(160) interim_due
+        varchar(2000) interim_text
+        varchar(2000) rules_path
     }
     language {
         varchar(35) code PK
@@ -508,6 +599,16 @@ erDiagram
         varchar(16) scope
         integer attempts
         timestamp_with_time_zone expires_at
+    }
+    mandate {
+        integer id PK
+        varchar(16) body
+        varchar(140) name
+        varchar(140) position
+        date start_date "nullable"
+        date end_date "nullable"
+        integer rank
+        integer version
     }
     media {
         integer id PK
@@ -542,6 +643,7 @@ erDiagram
         timestamp_with_time_zone created_at
         timestamp_with_time_zone updated_at
         timestamp_with_time_zone published_at "nullable"
+        integer editor_id FK "nullable"
     }
     publication_revision {
         integer id PK
@@ -587,6 +689,7 @@ erDiagram
     }
     scholarship_profile {
         integer publication_id PK, FK
+        integer church_id FK "nullable"
         integer recipient_id FK, UK
     }
     scholarship_recipient {
@@ -601,9 +704,35 @@ erDiagram
         boolean is_former
         date scholarship_end "nullable"
     }
+    site_settings {
+        integer id PK
+        integer version
+        varchar(2000) statutes_path
+        varchar(2000) volunteers
+        varchar(2000) cooperation
+        varchar(160) revista_title
+        varchar(2000) revista_text
+        json supplements
+        varchar(2000) downloads_path
+    }
     translation_media {
         integer translation_id PK, FK
         integer media_id PK, FK
+    }
+    transparency_report {
+        integer year PK
+        integer recipients
+        bigint donations
+        bigint returns
+        bigint endowments
+        bigint funds
+        bigint scholarships
+        bigint bank_fees
+        bigint operations
+        bigint balance
+        varchar(4000) notes
+        integer version
+        json published "nullable"
     }
     travel_report {
         integer publication_id PK, FK
@@ -650,6 +779,10 @@ erDiagram
         timestamp_with_time_zone expires_at
         timestamp_with_time_zone revoked_at "nullable"
     }
+    website_media {
+        varchar(32) section PK
+        integer media_id PK, FK
+    }
     yearly_report {
         integer publication_id PK, FK
         integer year UK
@@ -678,6 +811,7 @@ erDiagram
     news ||--o{ news_country : "publication_id"
     publication ||--o| page : "publication_id"
     user ||..o{ publication : "author_id"
+    user |o..o{ publication : "editor_id"
     user ||..o{ publication_revision : "author_id"
     publication_translation ||..o{ publication_revision : "translation_id"
     language ||..o{ publication_translation : "language_code"
@@ -688,6 +822,7 @@ erDiagram
     publication ||--o| revista : "publication_id"
     role |o..o{ roles_users : "role_id"
     user |o..o{ roles_users : "user_id"
+    church |o..o{ scholarship_profile : "church_id"
     publication ||--o| scholarship_profile : "publication_id"
     scholarship_recipient ||..o| scholarship_profile : "recipient_id"
     country ||..o{ scholarship_recipient : "country_id"
@@ -698,6 +833,7 @@ erDiagram
     country ||--o{ travel_report_country : "country_id"
     travel_report ||--o{ travel_report_country : "publication_id"
     user ||..o{ user_sessions : "user_id"
+    media ||--o{ website_media : "media_id"
     publication ||--o| yearly_report : "publication_id"
 ```
 <!-- schema:end -->
@@ -845,3 +981,43 @@ erDiagram
     Media ||..o{ Statute : Dokument
     Media ||..o{ HomepageSlide : Bild
 ```
+
+## Stiftungsverwaltung
+
+Unter `/foundation` werden die allgemeinen Angaben gepflegt. Unter `/mandates` gelten die optionalen Amtsgrenzen einschließlich des jeweiligen Tages in Europe/Berlin. Beide Bereiche sind nach dem Speichern öffentlich wirksam. Unter `/transparency` gibt es pro Jahr einen Arbeitsstand. Erst die Freigabe mit `transparency.publish` ersetzt die öffentliche Fassung. Vor dem Löschen muss die Veröffentlichung zurückgenommen werden.
+
+Die gleichnamigen API-Pfade unter `/api` erwarten bei Änderungen die aktuelle `version`, bei DELETE als Query-Parameter. Geldbeträge sind ganze Eurocent. `GET /api/public/foundation` liefert die öffentlichen Angaben, aktiven Mandate und freigegebenen Berichte.
+
+### Weitere Website-Einstellungen
+
+| Adminseite | Rechte | Inhalt |
+| --- | --- | --- |
+| `/donations` | `donations.read`, `donations.update` | Spendenkonto, Verwendungszwecke, Zuwendungsbestätigung, Infoblatt, Portale |
+| `/funding` | `funding.read`, `funding.update` | Bewerbung, Auswahl, Begleitung, Fristen und Vergabeordnung |
+| `/site-settings` | `site_settings.read`, `site_settings.update` | Satzung, Ehrenamt, Partnerschaft, Revista, Downloads |
+
+Die API verwendet GET und PUT unter `/api` plus Adminpfad. Änderungen sind direkt öffentlich. Die Leserechte regeln den Zugang zur Verwaltung. Die öffentliche API liefert die Angaben ohne interne IDs und Versionen.
+
+Für Spendenportale sind HTTPS-Adressen der jeweiligen Anbieter vorgesehen. Leere URLs blenden die Links aus. Für Satzung, Vergabeordnung, Downloads und Zusatzmaterial kann eine öffentliche Seite oder eine PDF ausgewählt werden. Pro Revista-Ausgabe ist ein Ziel möglich. Eine Seite kann mehrere Dateien enthalten. Das Infoblatt für Daueraufträge ist eine PDF.
+
+- `/de/…` führt zu einer deutschen Seite, darunter importierte Seiten unter `frontend/public/stiftungsarchiv`.
+- `/archiv/…` führt zu einer statischen Datei in `frontend/public/archiv`. Die alte Datei bleibt auch nach dem Austausch über ihre Archiv-URL erreichbar.
+- `/media/<id>` verweist auf den Medien-Bucket. Die Auswahl erfordert `media.read`, ein Upload zusätzlich `media.create`. Erst das Speichern der Einstellung gibt das verknüpfte PDF öffentlich frei. Nach dem Entfernen bleibt es nur öffentlich, wenn noch eine andere Website-Einstellung oder veröffentlichte Revision darauf verweist. Der interne Datei-Explorer bleibt getrennt.
+
+Die Beitragsvorschau verwendet dieselbe Darstellung wie veröffentlichte Beiträge. Der Editor übergibt den aktuellen Stand direkt an die lokale Vorschau im Browser. Es gibt keinen öffentlich abrufbaren Entwurfslink.
+
+### Import redaktioneller Seiten
+
+`python frontend/scripts/import_pages.py` aus dem Projektverzeichnis importiert die in `frontend/src/website/managedPages.json` aufgeführten deutschen Archivseiten und verknüpften Medien. Der laufende Backend-Container benötigt die Datenbank, den Medien-Bucket und genau ein aktives Konto mit Systemrolle. Der Import veröffentlicht die bisher öffentlichen Seiten sofort. Bereits vorhandene Seitenkennungen werden übersprungen. Die Kennung entspricht dem bisherigen Pfad ohne `/de/` und bleibt beim Umbenennen des Titels erhalten.
+
+Nach dem Import sind die Seiten unter **Inhalte → Seiten** bearbeitbar. Zurückgezogene Seiten zeigen unter ihrem bisherigen Pfad keine Archivfassung mehr. Die ursprünglichen statischen Archivdateien werden dadurch nicht gelöscht.
+
+### Veranstaltungsberichte
+
+`python frontend/scripts/import_pages.py --events` übernimmt die in `frontend/src/website/eventReports.json` aufgeführten Berichte. Das Skript ordnet ausschließlich bereits veröffentlichte deutsche Veranstaltungen über ihren bisherigen Weiterlesen-Link zu. Es prüft den Arbeitsstand, übernimmt Dateien und veröffentlicht pro Treffer eine neue Revision. Nach erfolgreicher Übernahme fehlt der alte Link und weitere Läufe überspringen den Eintrag. Der Import benötigt dieselben Dienste wie der Seitenimport.
+
+Alte Berichtsadressen leiten anhand des Veranstaltungstags in Europe/Berlin zur aktuellen Veranstaltung weiter. Die API erzeugt die Vorschau aus dem veröffentlichten Text und begrenzt sie auf 220 Zeichen. Änderungen am Entwurf wirken sich erst bei Veröffentlichung aus.
+
+### Sprache der öffentlichen Beiträge
+
+Die Website wählt eine aktive Sprache aus den Browsereinstellungen, beispielsweise Spanisch für `es-MX`. Eine manuelle Auswahl im Kopfbereich bleibt im selben Browser gespeichert. „Browsersprache“ setzt sie zurück. Listen und Einzelansichten verwenden `language` und optional `fallback=de` an den öffentlichen Publikationsrouten. Jede Publikation erscheint einmal, in der gewünschten veröffentlichten Fassung oder ersatzweise auf Deutsch. Navigation und statische Texte bleiben deutsch.

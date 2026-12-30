@@ -40,6 +40,8 @@ services:
       target: development
     volumes:
       - ./frontend/src:/app/src
+      - ./frontend/scripts:/app/scripts:ro
+      - ./frontend/vite.config.js:/app/vite.config.js:ro
       - ./frontend/public:/app/public
       - ./frontend/index.html:/app/index.html
 volumes:

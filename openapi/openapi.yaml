@@ -3,6 +3,154 @@ info:
   title: Doebrich-Stiftung API
   version: 0.1.0
 paths:
+  /api/donations:
+    get:
+      description: Requires donations.read.
+      responses:
+        '200': {description: Current settings}
+    put:
+      description: Requires donations.update.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DonationSettings'}
+      responses:
+        '200': {description: Current settings}
+  /api/funding:
+    get:
+      description: Requires funding.read.
+      responses:
+        '200': {description: Current settings}
+    put:
+      description: Requires funding.update.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FundingSettings'}
+      responses:
+        '200': {description: Current settings}
+  /api/site-settings:
+    get:
+      description: Requires site_settings.read.
+      responses:
+        '200': {description: Current settings}
+    put:
+      description: Requires site_settings.update.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SiteSettings'}
+      responses:
+        '200': {description: Current settings}
+  /api/foundation:
+    get:
+      description: Requires foundation.read.
+      responses:
+        '200': {description: Success}
+    put:
+      description: Requires foundation.update.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FoundationUpdate'}
+      responses:
+        '200': {description: Success}
+  /api/mandates:
+    get:
+      description: Requires mandates.read.
+      responses:
+        '200': {description: Success}
+    post:
+      description: Requires mandates.create.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MandateCreate'}
+      responses:
+        '201': {description: Success}
+  /api/mandates/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 2147483647}}
+    put:
+      description: Requires mandates.update.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MandateUpdate'}
+      responses:
+        '200': {description: Success}
+    delete:
+      description: Requires mandates.delete.
+      parameters:
+        - {name: version, in: query, required: true, schema: {type: integer, minimum: 1}}
+      responses:
+        '204': {description: Success}
+  /api/transparency:
+    get:
+      description: Requires transparency.read.
+      responses:
+        '200': {description: Success}
+    post:
+      description: Requires transparency.create.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TransparencyReportCreate'}
+      responses:
+        '201': {description: Success}
+  /api/transparency/{year}:
+    parameters:
+      - {name: year, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 2147483647}}
+    put:
+      description: Requires transparency.update.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TransparencyReportUpdate'}
+      responses:
+        '200': {description: Success}
+    delete:
+      description: Requires transparency.delete.
+      parameters:
+        - {name: version, in: query, required: true, schema: {type: integer, minimum: 1}}
+      responses:
+        '204': {description: Success}
+  /api/transparency/{year}/publish:
+    parameters:
+      - {name: year, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 2147483647}}
+    post:
+      description: Requires transparency.publish.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TransparencyReportPublish'}
+      responses:
+        '200': {description: Success}
+  /api/transparency/{year}/unpublish:
+    parameters:
+      - {name: year, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 2147483647}}
+    post:
+      description: Requires transparency.publish.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TransparencyReportUnpublish'}
+      responses:
+        '200': {description: Success}
+  /api/public/foundation:
+    get:
+      responses:
+        '200': {description: "Foundation details, active mandates and released annual figures"}
   /api/explorer:
     get:
       description: Visible directory snapshot with effective actions. Requires explorer.read.
@@ -199,6 +347,8 @@ paths:
   /api/editor-options:
     get:
       description: Reference data scoped to accessible publication types
+      parameters:
+        - {name: scope, in: query, schema: {type: string, enum: [catalog]}}
       responses:
         '200': {description: 'Lists of available countries, churches and recipients'}
   /api/audit-logs:
@@ -532,7 +682,27 @@ paths:
         - {name: author_id, in: query, schema: {type: integer, minimum: 1, maximum: 2147483647}}
         - {name: country_id, in: query, schema: {type: integer, minimum: 1, maximum: 2147483647}}
         - {name: search, in: query, schema: {type: string, maxLength: 255}}
-        - {name: sort, in: query, schema: {type: string, enum: [created_at, -created_at, updated_at, -updated_at, published_at, -published_at]}}
+        - {name: languages, in: query, schema: {type: string, maxLength: 512}}
+        - {name: translation, in: query, schema: {type: string, enum: [present, missing, unpublished]}}
+        - {name: preferred, in: query, schema: {type: string, maxLength: 35}}
+        - {name: editor_ids, in: query, schema: {type: string, maxLength: 512}}
+        - {name: authors, in: query, schema: {type: string, maxLength: 512}}
+        - {name: countries, in: query, schema: {type: string, maxLength: 512}}
+        - {name: churches, in: query, schema: {type: string, maxLength: 512}}
+        - {name: years, in: query, schema: {type: string, maxLength: 512}}
+        - {name: issues, in: query, schema: {type: string, maxLength: 512}}
+        - {name: location, in: query, schema: {type: string, maxLength: 255}}
+        - {name: path, in: query, schema: {type: string, maxLength: 100}}
+        - {name: section, in: query, schema: {type: string, maxLength: 100}}
+        - {name: event_time, in: query, schema: {type: string, enum: [past, upcoming]}}
+        - {name: period_from, in: query, schema: {type: string, format: date}}
+        - {name: period_to, in: query, schema: {type: string, format: date}}
+        - {name: date_field, in: query, schema: {type: string, enum: [created_at, updated_at, published_at]}}
+        - {name: since, in: query, schema: {type: string, format: date-time}}
+        - {name: until, in: query, schema: {type: string, format: date-time}}
+        - {name: quality, in: query, schema: {type: string, maxLength: 64}}
+        - {name: kinds, in: query, schema: {type: string, maxLength: 256}}
+        - {name: sort, in: query, schema: {type: string, enum: [created_at, -created_at, updated_at, -updated_at, published_at, -published_at, title, -title, type, -type, status, -status, languages, -languages, author, -author, editor, -editor, path, -path]}}
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100}}
         - {name: offset, in: query, schema: {type: integer, minimum: 0, maximum: 2147483647}}
       responses:
@@ -735,6 +905,7 @@ paths:
   /api/public/publications:
     get:
       parameters:
+        - {name: fallback, in: query, description: Use this language for publications missing the requested language, schema: {type: string, maxLength: 35, minLength: 1}}
         - {name: language, in: query, schema: {type: string, maxLength: 35, minLength: 1}}
         - {name: type, in: query, schema: {type: string, enum: [news, foundation_news, travel_report, yearly_report, event, revista, page, church_information, scholarship_profile]}}
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100}}
@@ -747,6 +918,7 @@ paths:
       - {name: pid, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 2147483647}}
     get:
       parameters:
+        - {name: fallback, in: query, description: Use this language for publications missing the requested language, schema: {type: string, maxLength: 35, minLength: 1}}
         - {name: language, in: query, schema: {type: string, maxLength: 35, minLength: 1}}
         - {name: type, in: query, schema: {type: string, enum: [news, foundation_news, travel_report, yearly_report, event, revista, page, church_information, scholarship_profile]}}
       responses:
@@ -756,6 +928,8 @@ paths:
     get:
       description: Requires media.read
       parameters:
+        - {name: pdf, in: query, schema: {type: boolean}}
+        - {name: q, in: query, schema: {type: string, maxLength: 150}}
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
         - {name: offset, in: query, schema: {type: integer, minimum: 0, maximum: 2147483647, default: 0}}
       responses:
@@ -893,6 +1067,18 @@ paths:
         '403': {description: Forbidden}
         '404': {description: Media not found}
         '503': {description: Storage unavailable}
+  /media/{media_id}/thumbnail:
+    get:
+      description: Optimized WebP preview of an image or PDF cover with the original access rules.
+      parameters:
+        - $ref: '#/components/parameters/MediaId'
+      responses:
+        '200':
+          description: Thumbnail
+          content:
+            image/webp:
+              schema: {type: string, format: binary}
+        '404': {description: No preview available}
   /media/{media_id}/download:
     get:
       description: Requires media.read unless referenced by a current public revision.
@@ -1382,6 +1568,151 @@ components:
       required: true
       schema: {type: string}
   schemas:
+    DonationSettings:
+      type: object
+      additionalProperties: false
+      required: [version, recipient, bank, iban, bic, purpose, capital_purpose, receipt, pdf_path, portal_url, gooding_url, wecanhelp_url]
+      properties:
+        version: {type: integer, minimum: 0}
+        recipient: {type: string, maxLength: 160, minLength: 1}
+        bank: {type: string, maxLength: 160, minLength: 1}
+        iban: {type: string, maxLength: 160, minLength: 1}
+        bic: {type: string, maxLength: 160, minLength: 1}
+        purpose: {type: string, maxLength: 160, minLength: 1}
+        capital_purpose: {type: string, maxLength: 160, minLength: 1}
+        receipt: {type: string, maxLength: 2000, minLength: 1}
+        pdf_path: {type: string, maxLength: 2000}
+        portal_url: {type: string, maxLength: 2000}
+        gooding_url: {type: string, maxLength: 2000}
+        wecanhelp_url: {type: string, maxLength: 2000}
+    FundingSettings:
+      type: object
+      additionalProperties: false
+      required: [version, overview, application, selection, support, proposal_due, proposal_text, annual_due, annual_text, interim_due, interim_text, rules_path]
+      properties:
+        version: {type: integer, minimum: 0}
+        overview: {type: string, maxLength: 2000, minLength: 1}
+        application: {type: string, maxLength: 2000, minLength: 1}
+        selection: {type: string, maxLength: 2000, minLength: 1}
+        support: {type: string, maxLength: 2000, minLength: 1}
+        proposal_due: {type: string, maxLength: 160, minLength: 1}
+        proposal_text: {type: string, maxLength: 2000, minLength: 1}
+        annual_due: {type: string, maxLength: 160, minLength: 1}
+        annual_text: {type: string, maxLength: 2000, minLength: 1}
+        interim_due: {type: string, maxLength: 160, minLength: 1}
+        interim_text: {type: string, maxLength: 2000, minLength: 1}
+        rules_path: {type: string, maxLength: 2000, minLength: 1}
+    SiteSettings:
+      type: object
+      additionalProperties: false
+      required: [version, statutes_path, volunteers, cooperation, revista_title, revista_text, supplements, downloads_path]
+      properties:
+        version: {type: integer, minimum: 0}
+        statutes_path: {type: string, maxLength: 2000, minLength: 1}
+        volunteers: {type: string, maxLength: 2000, minLength: 1}
+        cooperation: {type: string, maxLength: 2000, minLength: 1}
+        revista_title: {type: string, maxLength: 160, minLength: 1}
+        revista_text: {type: string, maxLength: 2000, minLength: 1}
+        supplements:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            additionalProperties: false
+            required: [issue, path]
+            properties:
+              issue: {type: integer, minimum: 1, maximum: 999999}
+              path: {type: string, minLength: 1, maxLength: 2000}
+        downloads_path: {type: string, maxLength: 2000, minLength: 1}
+    FoundationUpdate:
+      type: object
+      additionalProperties: false
+      required: [name, short_name, legal_form, founded, street, postcode, city, contact, phone, email, revista_email, editorial_contact, tax_office, tax_notice, tax_from, tax_until, version]
+      properties:
+        name: {type: string, maxLength: 255}
+        short_name: {type: string, maxLength: 120}
+        legal_form: {type: string, maxLength: 200}
+        founded: {type: string, format: date}
+        street: {type: string, maxLength: 180}
+        postcode: {type: string, maxLength: 12}
+        city: {type: string, maxLength: 100}
+        contact: {type: string, maxLength: 120}
+        phone: {type: string, maxLength: 40}
+        email: {type: string, maxLength: 254}
+        revista_email: {type: string, maxLength: 254}
+        editorial_contact: {type: string, maxLength: 120}
+        tax_office: {type: string, maxLength: 150}
+        tax_notice: {type: string, format: date}
+        tax_from: {type: string, format: date}
+        tax_until: {type: string, format: date}
+        version: {type: integer, minimum: 0, maximum: 2147483647}
+    MandateCreate:
+      type: object
+      additionalProperties: false
+      required: [body, name, position, start_date, end_date, rank]
+      properties:
+        body: {type: string, enum: [board, council]}
+        name: {type: string, maxLength: 140}
+        position: {type: string, maxLength: 140}
+        start_date: {type: string, format: date, nullable: true}
+        end_date: {type: string, format: date, nullable: true}
+        rank: {type: integer, minimum: 0, maximum: 2147483647}
+    MandateUpdate:
+      type: object
+      additionalProperties: false
+      required: [body, name, position, start_date, end_date, rank, version]
+      properties:
+        body: {type: string, enum: [board, council]}
+        name: {type: string, maxLength: 140}
+        position: {type: string, maxLength: 140}
+        start_date: {type: string, format: date, nullable: true}
+        end_date: {type: string, format: date, nullable: true}
+        rank: {type: integer, minimum: 0, maximum: 2147483647}
+        version: {type: integer, minimum: 0, maximum: 2147483647}
+    TransparencyReportCreate:
+      type: object
+      additionalProperties: false
+      required: [year, recipients, donations, returns, endowments, funds, scholarships, bank_fees, operations, balance, notes]
+      properties:
+        year: {type: integer, minimum: 1900, maximum: 2200}
+        recipients: {type: integer, minimum: 0, maximum: 2147483647}
+        donations: {type: integer, minimum: 0, maximum: 999999999999}
+        returns: {type: integer, minimum: 0, maximum: 999999999999}
+        endowments: {type: integer, minimum: 0, maximum: 999999999999}
+        funds: {type: integer, minimum: 0, maximum: 999999999999}
+        scholarships: {type: integer, minimum: 0, maximum: 999999999999}
+        bank_fees: {type: integer, minimum: 0, maximum: 999999999999}
+        operations: {type: integer, minimum: 0, maximum: 999999999999}
+        balance: {type: integer, minimum: -999999999999, maximum: 999999999999}
+        notes: {type: string, maxLength: 4000}
+    TransparencyReportUpdate:
+      type: object
+      additionalProperties: false
+      required: [recipients, donations, returns, endowments, funds, scholarships, bank_fees, operations, balance, notes, version]
+      properties:
+        recipients: {type: integer, minimum: 0, maximum: 2147483647}
+        donations: {type: integer, minimum: 0, maximum: 999999999999}
+        returns: {type: integer, minimum: 0, maximum: 999999999999}
+        endowments: {type: integer, minimum: 0, maximum: 999999999999}
+        funds: {type: integer, minimum: 0, maximum: 999999999999}
+        scholarships: {type: integer, minimum: 0, maximum: 999999999999}
+        bank_fees: {type: integer, minimum: 0, maximum: 999999999999}
+        operations: {type: integer, minimum: 0, maximum: 999999999999}
+        balance: {type: integer, minimum: -999999999999, maximum: 999999999999}
+        notes: {type: string, maxLength: 4000}
+        version: {type: integer, minimum: 0, maximum: 2147483647}
+    TransparencyReportPublish:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: {type: integer, minimum: 0, maximum: 2147483647}
+    TransparencyReportUnpublish:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: {type: integer, minimum: 0, maximum: 2147483647}
     ChurchCreate:
       type: object
       additionalProperties: false
@@ -1682,6 +2013,7 @@ components:
       required: [recipient_id]
       properties:
         recipient_id: {type: integer, minimum: 1, maximum: 2147483647}
+        church_id: {type: integer, minimum: 1, maximum: 2147483647, nullable: true}
     EditPublication:
       oneOf:
         - {$ref: '#/components/schemas/EditNews'}
@@ -1826,6 +2158,7 @@ components:
       minProperties: 1
       properties:
         recipient_id: {type: integer, minimum: 1, maximum: 2147483647}
+        church_id: {type: integer, minimum: 1, maximum: 2147483647, nullable: true}
     Media:
       type: object
       required: [id, uploaded_by, original_filename, mime_type, size, width, height, alt_text, copyright, created_at, urls]

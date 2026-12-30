@@ -252,6 +252,9 @@
   aside header {
     padding: 25px 6px 21px;
   }
+  aside header .brand-link {
+    flex: 1;
+  }
   .navigation {
     overflow: auto;
     scrollbar-width: thin;
@@ -683,4 +686,10 @@
       width: 38vw;
     }
   }
+}
+
+.brand-link {
+  display: block;
+  min-width: 0;
+  border-radius: 8px;
 }

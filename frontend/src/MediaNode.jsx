@@ -16,7 +16,7 @@ function Content({ attrs, image, height }) {
         style={{ width: '100%', maxHeight: '70dvh' }} />
     )
   return image ? (
-    <img src={src} alt={attrs.alt || ''} draggable={false} />
+    <img loading="lazy" src={src} alt={attrs.alt || ''} draggable={false} />
   ) : (
     <Suspense fallback={<small>{t('PDF wird geladen …', 'Loading PDF…')}</small>}>
       <PdfReader key={src} src={src} height={height} />

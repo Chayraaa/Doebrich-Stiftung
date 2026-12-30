@@ -32,6 +32,13 @@ function updateLabels() {
     scholarship_profile: t('Stipendienprofile', 'Scholarship profiles'),
   }
   groups = {
+    donations: t('Spenden', 'Donations'),
+    funding: t('Stipendienvergabe', 'Scholarship rules'),
+    site_settings: t('Website-Angaben', 'Website details'),
+
+    foundation: t('Stiftungsdaten', 'Foundation details'),
+    mandates: t('Gremien', 'Governing bodies'),
+    transparency: t('Transparenzberichte', 'Transparency reports'),
     ...types,
     churches: t('Kirchen', 'Churches'),
     scholarship_recipients: t('Stipendiaten', 'Scholarship recipients'),
@@ -100,12 +107,42 @@ export async function api(path, method = 'GET', data) {
         'Konflikt. Der Eintrag existiert bereits oder wird noch verwendet.',
         'Conflict. Entry already exists or is in use.',
       ),
-      429: t('Zu viele Versuche. Bitte später erneut versuchen.', 'Too many attempts. Try again later.'),
+      429: t(
+        'Zu viele Versuche. Bitte später erneut versuchen.',
+        'Too many attempts. Try again later.',
+      ),
     }
     const messages = {
-      name_taken: t('Dieser Name ist im Zielordner bereits vergeben.', 'Name already in use in this folder.'),
-      acl_changed: t('Freigaben wurden geändert. Bitte erneut öffnen.', 'Access changed. Please reopen.'),
-      file_extension: t('Die Dateiendung muss gleich bleiben.', 'Keep the original file extension.'),
+      invalid_iban: t(
+        'Bitte die IBAN und ihre Prüfziffer kontrollieren.',
+        'Check the IBAN and its checksum.',
+      ),
+      invalid_bic: t(
+        'Der BIC muss 8 oder 11 Zeichen haben.',
+        'Enter a valid 8 or 11 character BIC.',
+      ),
+      invalid_url: t(
+        'Bitte die HTTPS-Adresse des jeweiligen Spendenportals verwenden.',
+        'Use the corresponding donation portal HTTPS address.',
+      ),
+      invalid_path: t(
+        'Bitte eine gültige Seite oder ein PDF auswählen.',
+        'Choose a valid page or PDF.',
+      ),
+      invalid_issue: t('Ausgabe doppelt vergeben.', 'Duplicate issue.'),
+      invalid_pdf: t('Bitte ein vorhandenes PDF auswählen.', 'Choose an existing PDF.'),
+      name_taken: t(
+        'Dieser Name ist im Zielordner bereits vergeben.',
+        'Name already in use in this folder.',
+      ),
+      acl_changed: t(
+        'Freigaben wurden geändert. Bitte erneut öffnen.',
+        'Access changed. Please reopen.',
+      ),
+      file_extension: t(
+        'Die Dateiendung muss gleich bleiben.',
+        'Keep the original file extension.',
+      ),
       invalid_destination: t('Ungültiger Zielordner.', 'Invalid destination folder.'),
       invalid_name: t('Ungültiger Name.', 'Invalid name.'),
       too_deep: t('Maximale Ordnertiefe erreicht.', 'Folder depth limit reached.'),

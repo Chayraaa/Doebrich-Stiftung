@@ -113,7 +113,7 @@ def remove(model, key):
         Language: [PublicationTranslation.language_code],
         Country: [Church.country_id, ScholarshipRecipient.country_id,
                   news_country.c.country_id, travel_report_country.c.country_id],
-        Church: [ChurchInformation.church_id],
+        Church: [ChurchInformation.church_id, ScholarshipProfile.church_id],
         ScholarshipRecipient: [ScholarshipProfile.recipient_id],
     }[model]
     if any(db.session.scalar(db.select(db.exists().where(column == key))) for column in references):

@@ -1,5 +1,5 @@
-import { useState, useRef } from 'react'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { useLayoutEffect, useState, useRef } from 'react'
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useTree } from '@headless-tree/react'
 import { syncDataLoaderFeature, hotkeysCoreFeature } from '@headless-tree/core'
 import { AnimatePresence } from 'motion/react'
@@ -31,6 +31,26 @@ import { allows, contentUrl, fetchAccess, sendFile } from './explorerApi'
 import { Access, Operation, Preview } from './ExplorerDialogs'
 import './explorer.css'
 
+const scrollPositions = new Map()
+
+function useExplorerScroll() {
+  const { key } = useLocation()
+  // Restore after the API response, once the folder listing has mounted.
+  useLayoutEffect(() => {
+    const previous = window.history.scrollRestoration
+    window.history.scrollRestoration = 'manual'
+    const position = scrollPositions.get(key)
+    window.scrollTo(0, position?.page ?? 0)
+    return () => {
+      const saved = scrollPositions.get(key)
+      scrollPositions.delete(key)
+      scrollPositions.set(key, { ...saved, page: window.scrollY })
+      if (scrollPositions.size > 100) scrollPositions.delete(scrollPositions.keys().next().value)
+      window.history.scrollRestoration = previous
+    }
+  }, [key])
+}
+
 function FileIcon({ item }) {
   const type = item.mime_type || ''
   const Icon = item.folder
@@ -54,6 +74,8 @@ function size(bytes) {
   )
 }
 function Folders({ items, current, open, drop, expanded }) {
+  const { key } = useLocation()
+  const container = useRef(null)
   const folders = items.filter((i) => i.folder && !i.deleted)
   const children = new Map()
   const byId = new Map()
@@ -75,26 +97,38 @@ function Folders({ items, current, open, drop, expanded }) {
     onPrimaryAction: (item) => open(item.getId()),
     features: [syncDataLoaderFeature, hotkeysCoreFeature],
   })
+  const rows = tree.getItems()
+  const ready = rows.length > 1
+  useLayoutEffect(() => {
+    if (!ready) return
+    const element = container.current.querySelector('.drive-tree')
+    element.scrollTop = scrollPositions.get(key)?.tree ?? 0
+    return () => {
+      scrollPositions.set(key, { ...scrollPositions.get(key), tree: element.scrollTop })
+    }
+  }, [key, ready])
   return (
-    <div {...tree.getContainerProps(groups.explorer)} className="drive-tree">
-      {tree.getItems().map((item) => {
-        const n = item.getItemData()
-        return (
-          <button
-            key={n.id}
-            {...item.getProps()}
-            {...drop(n)}
-            style={{ paddingInlineStart: 8 + item.getItemMeta().level * 14 }}
-            aria-current={current === n.id ? 'page' : undefined}
-          >
-            <ChevronRight
-              className={!item.isFolder() ? 'invisible' : item.isExpanded() ? 'rotate-90' : ''}
-            />
-            {current === n.id ? <FolderOpen /> : <Folder />}
-            <span className="truncate">{n.name}</span>
-          </button>
-        )
-      })}
+    <div ref={container}>
+      <div {...tree.getContainerProps(groups.explorer)} className="drive-tree">
+        {rows.map((item) => {
+          const n = item.getItemData()
+          return (
+            <button
+              key={n.id}
+              {...item.getProps()}
+              {...drop(n)}
+              style={{ paddingInlineStart: 8 + item.getItemMeta().level * 14 }}
+              aria-current={current === n.id ? 'page' : undefined}
+            >
+              <ChevronRight
+                className={!item.isFolder() ? 'invisible' : item.isExpanded() ? 'rotate-90' : ''}
+              />
+              {current === n.id ? <FolderOpen /> : <Folder />}
+              <span className="truncate">{n.name}</span>
+            </button>
+          )
+        })}
+      </div>
     </div>
   )
 }
@@ -108,6 +142,7 @@ export default function Explorer({ user }) {
   )
 }
 function Browser({ data, user, refresh }) {
+  useExplorerScroll()
   const { folderId } = useParams()
   const navigate = useNavigate()
   const ask = useAsk()

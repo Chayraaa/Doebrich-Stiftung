@@ -1,5 +1,56 @@
 import { test, expect } from '@playwright/test'
 
+test('browser back restores the file list and folder tree after loading', async ({ page }) => {
+  const root = {
+    id: 'root',
+    name: '/',
+    parent_id: null,
+    folder: true,
+    permissions: ['read'],
+    updated_at: '2026-01-01T10:00:00Z',
+  }
+  const items = [
+    root,
+    ...Array.from({ length: 80 }, (_, i) => ({
+      ...root,
+      id: String(i),
+      name: 'Folder ' + i,
+      parent_id: 'root',
+    })),
+  ]
+  await page.route('**/api/**', (route) => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/auth/me')
+      return route.fulfill({
+        json: {
+          id: 1,
+          username: 'test',
+          first_name: 'Test',
+          last_name: 'User',
+          roles: [],
+          permissions: ['explorer.read'],
+        },
+      })
+    return route.fulfill({ json: path === '/api/explorer' ? { items, extensions: [] } : {} })
+  })
+  await page.goto('/explorer')
+  const folder = page.locator('.drive-item[title="Folder 60"]')
+  await folder.scrollIntoViewIfNeeded()
+  const tree = page.locator('.drive-tree')
+  await tree.evaluate((el) => {
+    el.scrollTop = 320
+  })
+  const y = await page.evaluate(() => window.scrollY)
+  expect(y).toBeGreaterThan(500)
+  await folder.click()
+  await expect(page.getByText('Dieser Ordner ist leer')).toBeVisible()
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+  await page.goBack()
+  await expect(folder).toBeInViewport()
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(y)
+  await expect.poll(() => tree.evaluate((el) => el.scrollTop)).toBe(320)
+})
+
 test('private explorer navigation, file actions and sharing', async ({ page }) => {
   page.on('pageerror', (error) => {
     throw error

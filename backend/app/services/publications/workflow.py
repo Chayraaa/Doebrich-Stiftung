@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 
+from flask_security import current_user
 from werkzeug.exceptions import Conflict
 
 from ...extensions import db
@@ -57,11 +58,15 @@ def live_query():
 
 
 def public_media(media_id):
-    """Check whether at least one currently published revision references a file."""
+    """Check whether a live website setting or published revision references a file."""
+    from ...models.Foundation import WebsiteMedia
+    if db.session.scalar(db.select(WebsiteMedia.media_id).where(WebsiteMedia.media_id == media_id).limit(1)):
+        return True
     query = live_query().join(revision_media, revision_media.c.revision_id == Revision.id)
     return db.session.scalar(db.select(query.where(revision_media.c.media_id == media_id).exists()))
 
 
 def touch(publication):
     """Update the editorial modification time without changing the release date."""
+    publication.editor_id = current_user.id
     publication.updated_at = datetime.now(timezone.utc)

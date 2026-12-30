@@ -132,12 +132,29 @@ test.beforeEach(async ({ page }) => {
     const key = new URL(route.request().url()).pathname.slice(5)
     return route.fulfill({ json: routes[key] || {}, status: key in routes ? 200 : 404 })
   })
-  await page.goto('/')
+  await page.goto('/content')
 })
+test('sidebar logo has a visible size in both themes', async ({ page }) => {
+  for (const theme of ['dark', 'light']) {
+    await page.evaluate((value) => localStorage.setItem('theme', value), theme)
+    await page.reload()
+    const logo = page.locator('aside .brand-link')
+    await expect(logo).toHaveAttribute('href', '/')
+    const image = logo.locator('.' + theme + '-brand')
+    await expect(image).toBeVisible()
+    await image.evaluate((img) => img.decode())
+    expect((await image.boundingBox()).width).toBeGreaterThan(150)
+  }
+})
+
 test('edit an account and confirm removal', async ({ page }) => {
   let account = {
-    id: 2, first_name: 'Karl', last_name: 'Beispiel', username: 'karl',
-    email: 'k@example.org', role_ids: [],
+    id: 2,
+    first_name: 'Karl',
+    last_name: 'Beispiel',
+    username: 'karl',
+    email: 'k@example.org',
+    role_ids: [],
   }
   await page.route('**/api/role-assignments', (route) =>
     route.fulfill({ json: { users: account ? [account] : [], roles: [] } }),
@@ -169,7 +186,9 @@ test('edit an account and confirm removal', async ({ page }) => {
 
 test('autosave preserves media IDs and next version', async ({ page }) => {
   await page.route('**/api/publications/1/translations/de', (route) =>
-    route.request().method() === 'PATCH' ? route.fulfill({ json: { version: 2 } }) : route.fallback(),
+    route.request().method() === 'PATCH'
+      ? route.fulfill({ json: { version: 2 } })
+      : route.fallback(),
   )
   await page.getByText('Besuch in Guatemala').click()
   await page.getByTitle('Medien einfügen').click()
@@ -295,7 +314,7 @@ test('dirty navigation and inline details', async ({ page }) => {
   await page.getByText('Besuch in Guatemala').click()
   await expect(page).toHaveURL(/editor\/1\/de$/)
   await expect(page.locator('.editor-details')).toBeVisible()
-  await expect(page.getByText('Vorschau', { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Vorschau', exact: true })).toBeVisible()
   await page.locator('.tiptap').click()
   await expect(page.locator('.tiptap')).toHaveCSS('outline-style', 'none')
   if (process.env.SHOTS) await page.screenshot({ path: 'dist/editor.png' })
@@ -323,7 +342,9 @@ test('keep the old translation visible until the next document arrives', async (
   })
   await page.route('**/api/publications/1/translations/es', async (route) => {
     await ready
-    await route.fulfill({ json: { ...es, content: { type: 'doc', content: [{ type: 'paragraph' }] } } })
+    await route.fulfill({
+      json: { ...es, content: { type: 'doc', content: [{ type: 'paragraph' }] } },
+    })
   })
   await page.getByText('Besuch in Guatemala').click()
   const pending = page.waitForRequest('**/api/publications/1/translations/es')
@@ -364,10 +385,16 @@ test('assigning an incomplete role requires consent', async ({ page }) => {
 
 test('audit groups animate both ways and respect reduced motion', async ({ page }) => {
   const created_at = data[0].updated_at
-  const changes = ['grant:3:news.read', 'revoke:3:news.update'].map((action) => ({ action, created_at }))
+  const changes = ['grant:3:news.read', 'revoke:3:news.update'].map((action) => ({
+    action,
+    created_at,
+  }))
   await page.route('**/api/audit-logs**', (route) =>
     route.fulfill({
-      json: { total: 1, items: [{ ...changes[0], id: 5, role_name: 'News', actor: 'admin', changes }] },
+      json: {
+        total: 1,
+        items: [{ ...changes[0], id: 5, role_name: 'News', actor: 'admin', changes }],
+      },
     }),
   )
   await page.goto('/audit')
@@ -561,7 +588,9 @@ test('PDF drop, preview, resize and save without downloading', async ({ page }) 
     if (req.url().endsWith('/download')) downloads.push(req.url())
   })
   await page.route('**/api/media', (route) =>
-    route.fulfill({ json: { id: 42, mime_type: 'application/pdf', original_filename: 'Test.pdf' } }),
+    route.fulfill({
+      json: { id: 42, mime_type: 'application/pdf', original_filename: 'Test.pdf' },
+    }),
   )
   await page.route('**/api/media/42/preview', (route) =>
     route.fulfill({ contentType: 'application/pdf', body: testPdf() }),
@@ -626,7 +655,9 @@ test('cover and media dialog accept dropped files', async ({ page }) => {
       const dt = new DataTransfer()
       dt.items.add(new File(['png'], 'Foto.png', { type: 'image/png' }))
       for (const type of ['dragover', 'drop'])
-        node.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt }))
+        node.dispatchEvent(
+          new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt }),
+        )
     })
   await drop(page.locator('.cover-drop'))
   await expect(page.locator('.thumb')).toHaveAttribute('src', '/api/media/1/preview')
@@ -705,7 +736,9 @@ test('former recipient without surname keeps year precision', async ({ page }) =
   await page.route('**/api/countries', (route) =>
     route.fulfill({ json: { items: [{ id: 7, name: 'Guatemala' }] } }),
   )
-  await page.route('**/api/scholarship-recipients', (route) => route.fulfill({ json: { items: [row] } }))
+  await page.route('**/api/scholarship-recipients', (route) =>
+    route.fulfill({ json: { items: [row] } }),
+  )
   await page.route('**/api/scholarship-recipients/1', (route) => route.fulfill({ json: row }))
   await page.goto('/scholarship-recipients')
   await page.getByRole('button', { name: 'Aktuell', exact: true }).click()
@@ -755,4 +788,137 @@ test('search recipients by partial names without accents', async ({ page }) => {
   await search.fill('mari an')
   await page.getByRole('option', { name: 'Ana María' }).click()
   await expect(trigger).toHaveText('Ana María')
+})
+
+test('preview renders the unsaved article with the public layout', async ({ page }) => {
+  await page.getByText('Besuch in Guatemala').click()
+  await page.locator('.title').fill('Neuer Titel')
+  await page.locator('.tiptap').fill('Frischer Text')
+  await page.getByRole('button', { name: 'Vorschau', exact: true }).click()
+  const preview = page.frameLocator('iframe[title="Beitragsvorschau"]')
+  await expect(preview.locator('.web-article h1')).toHaveText('Neuer Titel')
+  await expect(preview.locator('.web-prose')).toContainText('Frischer Text')
+  await page.getByRole('button', { name: 'Schließen' }).click()
+  await expect(page.locator('.tiptap')).toHaveText('Frischer Text')
+})
+
+test('select a PDF for another Revista without replacing existing supplements', async ({
+  page,
+}) => {
+  const site = {
+    version: 1,
+    id: 1,
+    statutes_path: '/de/transparenz',
+    volunteers: 'V',
+    cooperation: 'C',
+    revista_title: 'Revista',
+    revista_text: 'Magazine',
+    downloads_path: '/de/download',
+    supplements: [{ issue: 32, path: '/de/download' }],
+  }
+  await page.route('**/api/auth/me', (r) =>
+    r.fulfill({
+      json: {
+        id: 1,
+        first_name: 'Test',
+        last_name: 'User',
+        roles: [],
+        permissions: ['site_settings.read', 'site_settings.update', 'media.read', 'media.create'],
+      },
+    }),
+  )
+  await page.route('**/api/site-settings', (r) => r.fulfill({ json: site }))
+  await page.route('**/api/media?**', (r) =>
+    r.fulfill({
+      json: { items: [{ id: 7, original_filename: 'Test.pdf', mime_type: 'application/pdf' }] },
+    }),
+  )
+  await page.goto('/site-settings')
+  await page.getByText('Ausgabe hinzufügen').click()
+  await page.getByRole('spinbutton').last().fill('33')
+  await page.getByText('PDF auswählen').nth(2).click()
+  await page.getByText('Test.pdf').click()
+  await expect(page.locator('a[href="/media/7"]')).toBeVisible()
+  await expect(page.getByRole('spinbutton').first()).toHaveValue('32')
+  await expect(page.getByRole('spinbutton').last()).toHaveValue('33')
+})
+
+test('gallery preserves image order and splits into individual blocks', async ({ page }) => {
+  await page.route('**/api/media?*', (route) =>
+    route.fulfill({
+      json: {
+        items: [13, 14].map((id) => ({
+          id,
+          original_filename: id + '.png',
+          mime_type: 'image/png',
+          urls: { preview: '/preview.png' },
+        })),
+      },
+    }),
+  )
+  await page.getByText('Besuch in Guatemala').click()
+  await page.getByTitle('Bildergalerie').click()
+  const modal = page.getByRole('dialog')
+  await modal.getByText('13.png').click()
+  await expect(modal.getByText('Übernehmen')).toBeDisabled()
+  await modal.getByText('14.png').click()
+  await modal.getByTitle('Nach vorne').last().click()
+  const save = page.waitForRequest((r) => r.method() === 'PATCH')
+  await modal.getByText('Übernehmen').click()
+  const gallery = (await save).postDataJSON().content.content.find((n) => n.type === 'gallery')
+  expect(gallery.content.map((n) => n.attrs.mediaId)).toEqual([14, 13])
+  await page.getByText('Galerie bearbeiten').click()
+  await expect(modal.locator('.album-selection img').first()).toHaveAttribute(
+    'src',
+    '/api/media/14/preview',
+  )
+  await page.keyboard.press('Escape')
+  await page.getByText('In Einzelbilder umwandeln').click()
+  await expect(page.locator('.album-block')).toHaveCount(0)
+  await expect(page.locator('.tiptap img')).toHaveCount(2)
+})
+
+test('catalog keeps fast typing and restores the list scroll position on back', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 620 })
+  const search = page.getByRole('searchbox')
+  await search.pressSequentially('Guatemala', { delay: 10 })
+  await expect(search).toHaveValue('Guatemala')
+  await expect(page).toHaveURL(/search=Guatemala/)
+  await page.evaluate(() => window.scrollTo(0, 220))
+  await page.getByText('Besuch in Guatemala').click()
+  await expect(page).toHaveURL(/editor/)
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+  await page.goBack()
+  await expect(search).toHaveValue('Guatemala')
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(220)
+})
+
+test('catalog filters, sorting, page size and column preferences survive navigation', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Titel', exact: true }).click()
+  await expect(page).toHaveURL(/sort=title/)
+  await page.getByRole('button', { name: 'Filter', exact: true }).click()
+  const panel = page.getByRole('dialog', { name: 'Filter' })
+  await panel.getByText('Español').click()
+  await panel.getByRole('combobox', { name: 'Sprachversion' }).click()
+  await page.getByRole('option', { name: 'Fehlt' }).click()
+  await panel.getByText('Anwenden').click()
+  await expect(page).toHaveURL(/translation=missing/)
+  await page.getByRole('combobox', { name: 'Einträge pro Seite' }).click()
+  await page.getByRole('option', { name: '25 pro Seite' }).click()
+  await expect(page).toHaveURL(/size=25/)
+  await page.getByRole('button', { name: 'Ansicht' }).click()
+  await page.getByRole('dialog').getByText('Erstellt', { exact: true }).click()
+  await page.keyboard.press('Escape')
+  const url = page.url()
+  await page.getByText('Besuch in Guatemala').click()
+  await expect(page).toHaveURL(/editor/)
+  await page.goBack()
+  await expect(page).toHaveURL(url)
+  await expect(page.getByRole('columnheader', { name: 'Erstellt', exact: true })).toBeVisible()
+  await page.getByText('Filter zurücksetzen').click()
+  await expect(page).not.toHaveURL(/translation=/)
 })

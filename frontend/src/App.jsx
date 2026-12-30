@@ -37,6 +37,7 @@ import Roles from './Roles'
 import { lazy } from 'react'
 import Audit from './Audit'
 import Publications from './Publications'
+const FoundationAdmin = lazy(() => import('./Foundation'))
 const Reference = lazy(() => import('./Reference'))
 const Explorer = lazy(() => import('./Explorer'))
 const icons = {
@@ -55,22 +56,35 @@ const icons = {
   roles: ShieldCheck,
   churches: Church,
   scholarship_recipients: GraduationCap,
+  donations: Landmark,
+  funding: Users,
+  site_settings: Globe,
+  foundation: ShieldCheck,
+  mandates: Users,
+  transparency: FileText,
   countries: Globe,
   languages: Languages,
   audit: History,
 }
 function Brand() {
   return (
-    <>
+    <a
+      href="/"
+      className="brand-link"
+      aria-label={t('Zur öffentlichen Website', 'Go to public website')}
+    >
       <img className="brand light-brand" src="/stiftung.png" alt="Döbrich-Stiftung" />
       <img className="brand dark-brand" src="/stiftung-dark.svg" alt="Döbrich-Stiftung" />
-    </>
+    </a>
   )
 }
 // Wait for the new route's query subscriptions before removing the previous route's data.
 function ClearPreviousPage({ client }) {
   useEffect(() => {
-    const timer = setTimeout(() => client.removeQueries({ type: 'inactive', fetchStatus: 'idle' }), 0)
+    const timer = setTimeout(
+      () => client.removeQueries({ type: 'inactive', fetchStatus: 'idle' }),
+      0,
+    )
     return () => clearTimeout(timer)
   }, [client])
   return null
@@ -100,7 +114,9 @@ export default function App() {
   // Keep the previous screen mounted until the destination can render.
   const [client] = useState(
     () =>
-      new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } }),
+      new QueryClient({
+        defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
+      }),
   )
   const displayed = useDeferredValue(location)
   const scope = displayed.pathname
@@ -217,6 +233,14 @@ export default function App() {
     )
   const allowed = (p) => can(user, p)
   const editorial = Object.keys(types).filter((k) => allowed(k + '.read') || allowed(k + '.create'))
+  const foundation = [
+    'foundation',
+    'mandates',
+    'transparency',
+    'donations',
+    'funding',
+    'site_settings',
+  ].filter((k) => can(user, k + '.read'))
   const reference = ['churches', 'scholarship_recipients', 'countries', 'languages'].filter((k) =>
     allowed(k + '.read'),
   )
@@ -226,7 +250,8 @@ export default function App() {
     ...(allowed('roles.read') ? ['roles'] : []),
     ...(allowed('audit.read') ? ['audit'] : []),
   ]
-  const current = user.must_change_password || (!editorial.length && page === 'all') ? 'account' : page
+  const current =
+    user.must_change_password || (!editorial.length && page === 'all') ? 'account' : page
   function navigate(k) {
     clear()
     go(
@@ -268,7 +293,11 @@ export default function App() {
         {switcher}
       </div>
       {open && (
-        <button className="scrim" aria-label={t('Schließen', 'Close')} onClick={() => toggle(false)} />
+        <button
+          className="scrim"
+          aria-label={t('Schließen', 'Close')}
+          onClick={() => toggle(false)}
+        />
       )}
       <aside className={open ? 'open' : ''}>
         <header>
@@ -284,6 +313,7 @@ export default function App() {
         {!user.must_change_password && (
           <div className="navigation">
             {nav(t('Inhalte', 'Content'), editorial.length ? ['all', ...editorial] : [])}
+            {nav(t('Stiftung', 'Foundation'), foundation)}
             {nav(t('Stammdaten', 'Reference data'), reference)}
             {nav(t('Verwaltung', 'Administration'), manage)}
           </div>
@@ -311,7 +341,9 @@ export default function App() {
               onClick={async () => {
                 if (
                   !window.editorDirty ||
-                  (await ask(t('Änderungen verwerfen und abmelden?', 'Discard changes and sign out?')))
+                  (await ask(
+                    t('Änderungen verwerfen und abmelden?', 'Discard changes and sign out?'),
+                  ))
                 )
                   run(async () => {
                     await api('auth/logout', 'POST')
@@ -335,6 +367,13 @@ export default function App() {
                 <Route path="/account" element={<Account user={user} out={out} />} />
                 {!user.must_change_password && (
                   <>
+                    {foundation.map((kind) => (
+                      <Route
+                        key={kind}
+                        path={'/' + kind.replaceAll('_', '-')}
+                        element={<FoundationAdmin key={kind} kind={kind} user={user} />}
+                      />
+                    ))}
                     {reference.map((kind) => (
                       <Route
                         key={kind}

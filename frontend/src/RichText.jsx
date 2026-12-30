@@ -1,3 +1,4 @@
+import GalleryBlock, { GalleryDialog } from './GalleryBlock'
 import { MediaPicker } from './MediaPicker'
 import { useFileDrop, uploadBatch } from './mediaUpload'
 import { Select } from '@/components/ui/select'
@@ -31,6 +32,7 @@ import {
   AlignCenter,
   AlignRight,
   Table,
+  Images,
   Paperclip,
   Minus,
 } from 'lucide-react'
@@ -74,6 +76,20 @@ const file = Node.create({
   },
   renderHTML({ node }) {
     return ['span', { class: 'attachment' }, '↳ ' + (node.attrs.name || 'PDF')]
+  },
+})
+const gallery = Node.create({
+  name: 'gallery',
+  group: 'block',
+  content: 'image{2,}',
+  atom: true,
+  isolating: true,
+  draggable: true,
+  addNodeView() {
+    return ReactNodeViewRenderer(GalleryBlock)
+  },
+  renderHTML() {
+    return ['section', { 'data-gallery': '' }, 0]
   },
 })
 const extensions = [
@@ -162,7 +178,14 @@ function Tools({ editor, user }) {
     [Minus, t('Trennlinie', 'Divider'), 'setHorizontalRule'],
     [Table, t('Tabelle', 'Table'), 'insertTable'],
     ...(can(user, 'media.read')
-      ? [[Paperclip, t('Medien einfügen', 'Insert media'), () => startTransition(() => show(true))]]
+      ? [
+          [Images, t('Bildergalerie', 'Image gallery'), () => show('gallery')],
+          [
+            Paperclip,
+            t('Medien einfügen', 'Insert media'),
+            () => startTransition(() => show(true)),
+          ],
+        ]
       : []),
   ]
   return (
@@ -205,14 +228,22 @@ function Tools({ editor, user }) {
           </button>
         ))}
       <AnimatePresence>
-        {media && (
-          <MediaPicker
+        {media === 'gallery' ? (
+          <GalleryDialog
             user={user}
             close={() => show(false)}
-            pick={async (m, items = [m]) => {
-              if (await insertMedia(editor, items, ask)) show(false)
-            }}
+            save={(node) => editor.chain().focus().insertContent(node).run()}
           />
+        ) : (
+          media && (
+            <MediaPicker
+              user={user}
+              close={() => show(false)}
+              pick={async (m, items = [m]) => {
+                if (await insertMedia(editor, items, ask)) show(false)
+              }}
+            />
+          )
         )}
       </AnimatePresence>
     </div>
@@ -222,7 +253,7 @@ export default function RichText({ user, content, change, editable = false }) {
   const locale = language
   const [count, set] = useState(null)
   const editor = useEditor({
-    extensions,
+    extensions: [...extensions, gallery.configure({ user })],
     editable,
     content,
     enableContentCheck: true,
@@ -264,7 +295,9 @@ export default function RichText({ user, content, change, editable = false }) {
   return (
     <section className="rich" {...drop.props}>
       <ErrorText error={drop.error} />
-      {drop.busy && <small role="status">{t('Dateien werden eingefügt …', 'Inserting files…')}</small>}
+      {drop.busy && (
+        <small role="status">{t('Dateien werden eingefügt …', 'Inserting files…')}</small>
+      )}
       {editable && <Tools editor={editor} user={user} />}
       <EditorContent editor={editor} />
       {editable && (

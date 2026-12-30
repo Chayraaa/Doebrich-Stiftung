@@ -1,3 +1,4 @@
+import { publicItem, managedPage } from './website/catalog'
 import { SearchSelect } from '@/components/ui/search-select'
 import { Select } from '@/components/ui/select'
 import { useQueryClient } from '@tanstack/react-query'
@@ -7,7 +8,7 @@ import { useBlocker } from 'react-router-dom'
 import { useAsk } from './dialogs'
 import { Button } from '@/components/ui/button'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, History, MoreHorizontal, ImagePlus } from 'lucide-react'
+import { Eye, ArrowLeft, History, MoreHorizontal, ImagePlus } from 'lucide-react'
 import { api, actions, can, date, statuses, t, types, useData, useTask } from './core'
 import { Dialog, ErrorText, Field, Load, Visibility } from './ui'
 import RichText from './RichText'
@@ -22,7 +23,7 @@ const fields = {
   revista: ['issue_number', 'release_year'],
   page: ['identifier'],
   church_information: ['church_id'],
-  scholarship_profile: ['recipient_id'],
+  scholarship_profile: ['recipient_id', 'church_id'],
 }
 function localDate(value) {
   if (!value) return ''
@@ -69,7 +70,11 @@ function Details({ user, type, value, set, options }) {
                   </Button>
                 </>
               )}
-              <Button variant="outline" type="button" onClick={() => startTransition(() => show(true))}>
+              <Button
+                variant="outline"
+                type="button"
+                onClick={() => startTransition(() => show(true))}
+              >
                 <ImagePlus />
                 {label}
               </Button>
@@ -109,6 +114,7 @@ function Details({ user, type, value, set, options }) {
             </details>
           )
         if (['church_id', 'recipient_id'].includes(key)) {
+          const optional = key === 'church_id' && type === 'scholarship_profile'
           const Choice = key === 'recipient_id' ? SearchSelect : Select
           const rows = options[key === 'church_id' ? 'churches' : 'recipients'] || []
           return (
@@ -118,15 +124,18 @@ function Details({ user, type, value, set, options }) {
                 searchLabel={t('Person suchen', 'Search recipients')}
                 empty={t('Keine Person gefunden', 'No matching recipients')}
                 label={label}
-                required
+                required={!optional}
                 value={v}
-                onChange={(id) => update(+id)}
+                onChange={(id) => update(id ? +id : null)}
                 placeholder={
                   rows.length
                     ? t('Bitte auswählen', 'Choose')
                     : t('Keine Einträge vorhanden', 'No entries available')
                 }
-                options={rows.map((r) => [r.id, r.name])}
+                options={[
+                  ...(optional ? [['', t('Keine Zuordnung', 'Unassigned')]] : []),
+                  ...rows.map((r) => [r.id, r.name]),
+                ]}
               />
             </label>
           )
@@ -141,6 +150,7 @@ function Details({ user, type, value, set, options }) {
             type={number ? 'number' : dt ? 'datetime-local' : day ? 'date' : 'text'}
             min={number ? 1 : undefined}
             max={key.includes('year') ? 9999 : undefined}
+            readOnly={key === 'identifier' && managedPage(v)}
             maxLength={key === 'identifier' ? 100 : 255}
             required={number || key === 'identifier' || key === 'start_date'}
             value={dt ? localDate(v) : (v ?? '')}
@@ -329,7 +339,20 @@ function Document(props) {
   if (source.error) return <ErrorText error={source.error} />
   return <Edit {...props} row={source.data} />
 }
-function Edit({ pub, path, base, code, user, done, mark, dirty, back, options, row, dirtyBlocked }) {
+function Edit({
+  pub,
+  path,
+  base,
+  code,
+  user,
+  done,
+  mark,
+  dirty,
+  back,
+  options,
+  row,
+  dirtyBlocked,
+}) {
   const client = useQueryClient()
   const [notice, notify] = useState(row?.unversioned_changes ? 'draft' : '')
   const [restoreKey, resetEditor] = useState(0)
@@ -339,7 +362,9 @@ function Edit({ pub, path, base, code, user, done, mark, dirty, back, options, r
     historyLabel = t('Versionen', 'Revisions')
   const { busy, run, error, clear } = useTask()
   const [title, setTitle] = useState(row?.title || ''),
-    [content, setContent] = useState(row?.content || { type: 'doc', content: [{ type: 'paragraph' }] }),
+    [content, setContent] = useState(
+      row?.content || { type: 'doc', content: [{ type: 'paragraph' }] },
+    ),
     [details, setDetails] = useState(pub.details || {}),
     [modal, show] = useState('')
   const allowed = (a) => can(user, pub.type + '.' + a),
@@ -485,10 +510,18 @@ function Edit({ pub, path, base, code, user, done, mark, dirty, back, options, r
         setSavedDetails(details)
       }
       const saved = row
-        ? await api(base, 'PATCH', { version: translationVersion, title: translation.title, content })
+        ? await api(base, 'PATCH', {
+            version: translationVersion,
+            title: translation.title,
+            content,
+          })
         : await api(path + '/translations', 'POST', translation)
       setTitle(translation.title)
-      applySaved({ ...row, ...translation, ...saved, unversioned_changes: false }, result, 'revision')
+      applySaved(
+        { ...row, ...translation, ...saved, unversioned_changes: false },
+        result,
+        'revision',
+      )
     })
   }
   const info = (
@@ -507,6 +540,15 @@ function Edit({ pub, path, base, code, user, done, mark, dirty, back, options, r
     <form className="document" onSubmit={submit}>
       <header>
         <div className="row">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!content}
+            onClick={() => show('preview')}
+          >
+            <Eye />
+            {t('Vorschau', 'Preview')}
+          </Button>
           {row && (
             <Button
               variant="outline"
@@ -578,7 +620,9 @@ function Edit({ pub, path, base, code, user, done, mark, dirty, back, options, r
           />
 
           {!content ? (
-            <p role="alert">{t('Dokumentformat nicht unterstützt.', 'Unsupported document format.')}</p>
+            <p role="alert">
+              {t('Dokumentformat nicht unterstützt.', 'Unsupported document format.')}
+            </p>
           ) : (
             <div inert={busy}>
               <RichText
@@ -599,7 +643,10 @@ function Edit({ pub, path, base, code, user, done, mark, dirty, back, options, r
           <small>{t('Gilt für alle Sprachen', 'Applies to all languages')}</small>
           {changedDetails && pub.id && (
             <small>
-              {t('Details mit „Version speichern“ übernehmen', 'Use “Save version” to apply details')}
+              {t(
+                'Details mit „Version speichern“ übernehmen',
+                'Use “Save version” to apply details',
+              )}
             </small>
           )}
           {info}
@@ -609,6 +656,20 @@ function Edit({ pub, path, base, code, user, done, mark, dirty, back, options, r
     </form>
   )
   function renderDialog() {
+    if (modal === 'preview')
+      return (
+        <Preview
+          close={close}
+          item={publicItem({
+            ...pub,
+            details,
+            title,
+            content,
+            excerpt: content.content?.[0]?.content?.map((n) => n.text || '').join(''),
+          })}
+        />
+      )
+
     return (
       <Dialog title={modal} close={close}>
         <ErrorText error={error} />
@@ -695,4 +756,38 @@ function Edit({ pub, path, base, code, user, done, mark, dirty, back, options, r
       </Dialog>
     )
   }
+}
+
+function Preview({ close, item }) {
+  const frame = useRef(null)
+  const send = useCallback(
+    () =>
+      frame.current?.contentWindow?.postMessage(
+        { type: 'editor-draft', item },
+        window.location.origin,
+      ),
+    [item],
+  )
+  useEffect(() => {
+    function receive(e) {
+      if (
+        e.origin === window.location.origin &&
+        e.source === frame.current?.contentWindow &&
+        e.data === 'preview-ready'
+      )
+        send()
+    }
+    window.addEventListener('message', receive)
+    return () => window.removeEventListener('message', receive)
+  }, [send])
+  return (
+    <Dialog title={t('Vorschau', 'Preview')} close={close} className="publication-preview">
+      <iframe
+        ref={frame}
+        onLoad={send}
+        src="/preview"
+        title={t('Beitragsvorschau', 'Publication preview')}
+      />
+    </Dialog>
+  )
 }
