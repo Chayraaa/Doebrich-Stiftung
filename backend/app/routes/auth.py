@@ -10,7 +10,7 @@ from ..extensions import db
 from ..models import User
 from ..security import authenticated, public
 from ..services import rate_limit, session
-from ..services.users import expired
+from ..services.users import can_list_users, expired
 
 auth = Blueprint("auth", __name__)
 
@@ -22,6 +22,7 @@ def dummy_hash():
 
 def profile():
     return dict(id=current_user.id, username=current_user.username,
+                can_list_users=can_list_users(current_user),
                 password_policy=asdict(current_app.config["PASSWORD_POLICY"]),
                 must_change_password=current_user.must_change_password,
                 roles=sorted(role.name for role in current_user.roles),

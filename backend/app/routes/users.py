@@ -7,7 +7,7 @@ from ..extensions import db
 from ..permissions import Permission
 from ..security import authenticated, requires
 from ..services import rate_limit
-from ..services.users import expired, issue_initial, locked_user, set_password
+from ..services.users import can_list_users, expired, issue_initial, list_users, locked_user, set_password
 
 users = Blueprint("users", __name__)
 
@@ -16,6 +16,14 @@ users = Blueprint("users", __name__)
 def no_cache(response):
     response.cache_control.no_store = True
     return response
+
+
+@users.get("")
+@authenticated
+def directory():
+    if not can_list_users(current_user):
+        return {"error": "Forbidden"}, 403
+    return {"users": list_users()}
 
 
 @users.post("")

@@ -2,6 +2,9 @@ from enum import StrEnum
 
 
 class Permission(StrEnum):
+    USERS_READ = "users.read"
+    USERS_UPDATE = "users.update"
+    USERS_DELETE = "users.delete"
     USERS_CREATE = "users.create"
     USERS_RESET_PASSWORD = "users.reset_password"
     USERS_ASSIGN_ROLE = "users.assign_role"
@@ -13,3 +16,8 @@ class Permission(StrEnum):
 
 
 ADMIN_PERMISSIONS = [permission.value for permission in Permission]
+
+USER_LIST_PERMISSIONS = (
+    Permission.USERS_READ, Permission.USERS_UPDATE, Permission.USERS_DELETE,
+    Permission.USERS_ASSIGN_ROLE, Permission.USERS_RESET_PASSWORD,
+)

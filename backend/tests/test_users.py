@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
 from app.extensions import db
-from app.models import AuditLog, User
+from app.models import AuditLog, Role, User
 from .test_auth import admin, login
 
 
@@ -18,6 +18,39 @@ def sign_in(client, password):
 
 
 account = dict(username="anna", email="anna@example.org")
+
+
+def test_directory_access(admin):
+    assert admin.get("/api/users").status_code == 401
+    login(admin)
+    created = send(admin, data=account).json
+    member = admin.application.test_client()
+    sign_in(member, created["initial_password"])
+    assert member.get("/api/users").status_code == 403
+    password = "new password for anna"
+    assert send(member, "/me/password", dict(current_password=created["initial_password"],
+                                           new_password=password), "PATCH").status_code == 204
+    sign_in(member, password)
+    with admin.application.app_context():
+        user = db.session.get(User, created["id"])
+        user.roles.append(Role(name="directory"))
+        db.session.commit()
+    for permission in ("users.read", "users.update", "users.delete", "users.assign_role",
+                       "users.reset_password", "users.create", "roles.read"):
+        with admin.application.app_context():
+            role = db.session.scalar(db.select(Role).where(Role.name == "directory"))
+            role.permissions = [permission]
+            db.session.commit()
+        allowed = permission not in ("users.create", "roles.read")
+        assert member.get("/api/auth/me").json["can_list_users"] == allowed
+        response = member.get("/api/users")
+        assert response.status_code == (200 if allowed else 403)
+        if allowed:
+            assert response.cache_control.no_store
+            assert response.json["users"] == [
+                dict(id=1, username="admin", email="admin@example.org"),
+                dict(id=created["id"], **account),
+            ]
 
 
 def test_lifecycle(admin):

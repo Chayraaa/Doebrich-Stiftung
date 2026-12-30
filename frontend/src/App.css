@@ -20,3 +20,8 @@ dialog::backdrop { background: #102b28aa; }
 dialog input { font: 16px monospace; }
 dialog button + button { margin-top: 10px; background: #e4eee9; color: inherit; }
 p { overflow-wrap: anywhere; }
+.directory section { padding: 0 24px 12px; }
+.directory label { margin: 0 0 16px; }
+.directory article { padding: 16px 0; border-top: 1px solid #dfe4dc; overflow-wrap: anywhere; }
+.directory form { padding: 0; }
+.directory button { margin-top: 10px; padding: 8px; background: #e4eee9; color: inherit; }

@@ -199,6 +199,22 @@ paths:
         '403': {description: Forbidden}
         '404': {description: Unknown role or user}
   /api/users:
+    get:
+      description: Requires users.read, users.update, users.delete, users.assign_role or users.reset_password.
+      responses:
+        '200':
+          description: Accounts sorted by username
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [users]
+                properties:
+                  users:
+                    type: array
+                    items: {$ref: '#/components/schemas/UserSummary'}
+        '401': {description: Login required}
+        '403': {description: Forbidden}
     post:
       description: Requires users.create. No roles are assigned.
       parameters:
@@ -351,6 +367,14 @@ components:
       required: true
       schema: {type: string}
   schemas:
+    UserSummary:
+      type: object
+      additionalProperties: false
+      required: [id, username, email]
+      properties:
+        id: {type: integer}
+        username: {type: string, nullable: true}
+        email: {type: string}
     RoleFields:
       type: object
       additionalProperties: false
@@ -378,8 +402,9 @@ components:
       allOf:
         - $ref: '#/components/schemas/Account'
         - type: object
-          required: [permissions, password_policy]
+          required: [permissions, password_policy, can_list_users]
           properties:
+            can_list_users: {type: boolean}
             password_policy:
               type: object
               required: [min_length, max_length, require_uppercase, require_lowercase, require_digit, require_special]

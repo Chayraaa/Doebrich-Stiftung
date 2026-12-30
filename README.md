@@ -77,6 +77,13 @@ Für lokale HTTP-Entwicklung setzt Compose SESSION_COOKIE_SECURE auf false.
 
 ## Rollen und Gruppen
 
+Die Benutzerliste unter `GET /api/users` enthält ID, Benutzername und E-Mail.
+Für den Zugriff genügt eines der Rechte `users.read`, `users.update`,
+`users.delete`, `users.assign_role` oder `users.reset_password`.
+Das Test-Frontend bietet eine lokale Suche und bei entsprechender Berechtigung
+einen Passwort-Reset direkt am Konto. Allgemeine Bearbeitungs- und Löschrouten
+sind noch nicht implementiert.
+
 Eine Gruppe entspricht einer Rolle. Benutzer können mehrere Rollen haben.
 Die Berechtigungen aller zugeordneten Rollen gelten ab der nächsten Anfrage.
 Schreibende Aufrufe benötigen die Sitzung und den Header X-CSRF-Token.

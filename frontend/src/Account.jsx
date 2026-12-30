@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import UserDirectory from './UserDirectory'
 
 function InitialPassword({ account, close }) {
   const dialog = useRef(null)
@@ -55,7 +56,7 @@ export default function Account({ user, write, signedOut }) {
         return
       }
       delete data.confirm
-      if (reset && !window.confirm('Passwort für ID ' + data.id + ' zurücksetzen und alle Sitzungen beenden?')) return
+      if (reset && !window.confirm('Passwort für ' + form.dataset.account + ' zurücksetzen und alle Sitzungen beenden?')) return
       setBusy(true)
       setError({})
       try {
@@ -111,14 +112,10 @@ export default function Account({ user, write, signedOut }) {
           <button disabled={busy}>Konto erstellen</button>
         </form>
       </details>}
-      {allowed('users.reset_password') && <details>
-        <summary>Passwort zurücksetzen</summary>
-        <form onSubmit={submit('reset')}>
-          <label>Benutzer-ID<input name="id" type="number" min="1" max="2147483647" required /></label>
-          {error.reset && <p role="alert">{error.reset}</p>}
-          <button disabled={busy}>Neues Initialpasswort erzeugen</button>
-        </form>
-      </details>}
+      {user.can_list_users && <UserDirectory
+        currentId={user.id} refreshId={issued?.id} busy={busy} error={error.reset}
+        reset={allowed('users.reset_password') ? submit('reset') : null}
+      />}
       {issued && <InitialPassword account={issued} close={() => setIssued(null)} />}
     </>
   )

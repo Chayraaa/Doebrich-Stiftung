@@ -5,6 +5,18 @@ from flask_security import current_user, hash_password
 
 from ..extensions import db
 from ..models import AuditLog, User, UserSession
+from ..permissions import USER_LIST_PERMISSIONS
+
+
+def can_list_users(user):
+    """Return whether the user may view the account directory."""
+    return not user.must_change_password and any(user.has_permission(p) for p in USER_LIST_PERMISSIONS)
+
+
+def list_users():
+    """Return account IDs, usernames and email addresses ordered by username."""
+    query = db.select(User.id, User.username, User.email).order_by(db.func.lower(User.username), User.id)
+    return [dict(row) for row in db.session.execute(query).mappings()]
 
 
 def expired(user):
