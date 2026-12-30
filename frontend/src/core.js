@@ -1,0 +1,151 @@
+import { useSuspenseQuery } from '@tanstack/react-query'
+import { useDeferredValue } from 'react'
+import { useEffect, useState, useRef } from 'react'
+export let language =
+  localStorage.getItem('language') === 'en'
+    ? 'en'
+    : localStorage.getItem('language') === 'de'
+      ? 'de'
+      : navigator.language.toLowerCase().startsWith('de')
+        ? 'de'
+        : 'en'
+export const t = (g, e) => (language === 'de' ? g : e)
+export let types, groups, actions, statuses, failed
+export function setLanguage(next) {
+  language = next
+  updateLabels()
+  localStorage.setItem('language', next)
+}
+function updateLabels() {
+  document.documentElement.lang = t('de', 'en')
+  document.title = t('Verwaltung', 'Administration') + ' · Döbrich-Stiftung'
+  types = {
+    news: t('Neuigkeiten', 'News'),
+    foundation_news: t('Stiftungsneuigkeiten', 'Foundation news'),
+    travel_report: t('Reiseberichte', 'Travel reports'),
+    yearly_report: t('Jahresberichte', 'Annual reports'),
+    event: t('Veranstaltungen', 'Events'),
+    revista: 'Revista',
+    page: t('Seiten', 'Pages'),
+    church_information: t('Kircheninfos', 'Church information'),
+    scholarship_profile: t('Stipendienprofile', 'Scholarship profiles'),
+  }
+  groups = {
+    ...types,
+    roles: t('Rollen', 'Roles'),
+    users: t('Benutzer', 'Users'),
+    media: t('Medien', 'Media'),
+    audit: t('Aktivitätsprotokoll', 'Audit log'),
+  }
+  actions = {
+    create: t('Erstellen', 'Create'),
+    read: t('Lesen', 'Read'),
+    update: t('Bearbeiten', 'Edit'),
+    delete: t('Löschen', 'Delete'),
+    publish: t('Veröffentlichen', 'Publish'),
+    assign_role: t('Rollen zuweisen', 'Assign roles'),
+    manage_permissions: t('Rechte verwalten', 'Manage permissions'),
+    reset_password: t('Passwort zurücksetzen', 'Reset password'),
+  }
+  statuses = {
+    draft: t('Entwurf', 'Draft'),
+    published: t('Veröffentlicht', 'Published'),
+    archived: t('Archiviert', 'Archived'),
+  }
+  failed = t('Anfrage fehlgeschlagen. Bitte erneut versuchen.', 'Request failed. Please try again.')
+}
+updateLabels()
+export const date = (value) =>
+  new Date(value).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })
+export const name = (u) => [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username
+export const form = (e) => Object.fromEntries(new FormData(e.currentTarget))
+export const can = (user, p) => !user.must_change_password && user.permissions.includes(p)
+export async function api(path, method = 'GET', data) {
+  const headers = {}
+  if (method !== 'GET') headers['X-CSRF-Token'] = (await api('auth/csrf')).csrf_token
+  const multipart = data instanceof FormData
+  if (data !== undefined && !multipart) headers['Content-Type'] = 'application/json'
+  const response = await fetch('/api/' + path, {
+    method,
+    headers,
+    body: multipart ? data : JSON.stringify(data),
+  })
+  if (response.status === 204) return null
+  const result = await response.json().catch(() => null)
+  if (!response.ok) {
+    if (response.status === 401 && !['auth/login', 'auth/me'].includes(path))
+      window.dispatchEvent(new Event('expired'))
+    const errors = {
+      400: t('Bitte Eingaben prüfen.', 'Please check the input.'),
+      401: t('Benutzername oder Passwort falsch.', 'Incorrect username or password.'),
+      403: t('Keine Berechtigung.', 'Access denied.'),
+      404: t('Eintrag nicht gefunden.', 'Entry not found.'),
+      409: t(
+        'Konflikt. Der Eintrag existiert bereits oder wird noch verwendet.',
+        'Conflict. Entry already exists or is in use.',
+      ),
+      429: t('Zu viele Versuche. Bitte später erneut versuchen.', 'Too many attempts. Try again later.'),
+    }
+    const messages = {
+      version_conflict: t(
+        'Inzwischen geändert. Bitte vor dem Neuladen den eigenen Text sichern.',
+        'Changed elsewhere. Copy your text before reloading.',
+      ),
+      'Invalid current password': t('Aktuelles Passwort falsch.', 'Incorrect current password.'),
+      'Password policy violation': t(
+        'Passwortanforderungen nicht erfüllt.',
+        'Password requirements not met.',
+      ),
+      'Password unchanged': t('Bitte ein anderes Passwort wählen.', 'Choose a different password.'),
+    }
+    throw Object.assign(new Error(messages[result?.error] || errors[response.status] || failed), {
+      status: response.status,
+    })
+  }
+  return result
+}
+// Defer only list filters. Editor documents must always match their route.
+export function useData(path, delay = 0) {
+  const [filter, setFilter] = useState(path)
+  useEffect(() => {
+    if (!delay || filter === path) return
+    const id = setTimeout(() => setFilter(path), delay)
+    return () => clearTimeout(id)
+  }, [filter, path, delay])
+  const deferred = useDeferredValue(filter)
+  const key = delay ? deferred : path
+  const { data, refetch } = useSuspenseQuery({
+    queryKey: [key],
+    queryFn: async () => {
+      if (!key) return {}
+      try {
+        return { data: await api(key) }
+      } catch (e) {
+        return { error: e.message || failed }
+      }
+    },
+    initialData: key ? undefined : {},
+    staleTime: Infinity,
+  })
+  return { ...data, refresh: refetch }
+}
+export function useTask() {
+  const lock = useRef(false),
+    [busy, setBusy] = useState(false),
+    [error, set] = useState('')
+  async function run(fn) {
+    if (lock.current) return
+    lock.current = true
+    setBusy(true)
+    set('')
+    try {
+      await fn()
+    } catch (e) {
+      set(e.message || failed)
+    } finally {
+      lock.current = false
+      setBusy(false)
+    }
+  }
+  return { busy, error, run, clear: () => set('') }
+}

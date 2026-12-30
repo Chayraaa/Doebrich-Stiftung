@@ -3,6 +3,70 @@ info:
   title: Doebrich-Stiftung API
   version: 0.1.0
 paths:
+  /api/roles/{role_id}/permissions:
+    patch:
+      parameters:
+        - {$ref: '#/components/parameters/Csrf'}
+        - {name: role_id, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 2147483647}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [grant, revoke]
+              properties:
+                grant: {type: array, uniqueItems: true, items: {type: string}}
+                revoke: {type: array, uniqueItems: true, items: {type: string}}
+      responses:
+        '200': {description: Updated role}
+        '403': {description: Forbidden}
+  /api/editor-options:
+    get:
+      description: Reference data scoped to accessible publication types
+      responses:
+        '200': {description: 'Lists of available countries, churches and recipients'}
+  /api/audit-logs:
+    get:
+      description: Account and role activity, requires audit.read
+      parameters:
+        - {name: grouped, in: query, description: Group consecutive permission changes within 30 seconds before pagination, schema: {type: boolean}}
+        - {name: search, in: query, allowEmptyValue: true, schema: {type: string, maxLength: 255}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100}}
+        - {name: offset, in: query, schema: {type: integer, minimum: 0, maximum: 2147483647}}
+      responses:
+        '200':
+          description: Newest events first
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total: {type: integer}
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: integer}
+                        actor: {type: string}
+                        target: {type: string}
+                        actor_name: {type: string}
+                        target_name: {type: string}
+                        actor_email: {type: string}
+                        target_email: {type: string}
+                        role_name: {type: string, nullable: true}
+                        changes:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              action: {type: string}
+                              created_at: {type: string, format: date-time}
+                        action: {type: string}
+                        created_at: {type: string, format: date-time}
+        '403': {description: Missing audit.read}
   /api/languages:
     get:
       responses:
@@ -420,6 +484,7 @@ paths:
                         id: {type: integer}
                         name: {type: string}
                         editable: {type: boolean}
+                        missing_permissions: {type: array, items: {type: string}}
         '401': {description: Login required}
         '403': {description: Forbidden}
   /api/permissions:
@@ -434,6 +499,9 @@ paths:
                 type: object
                 required: [permissions]
                 properties:
+                  dependencies:
+                    type: object
+                    additionalProperties: {type: array, items: {type: string}}
                   permissions: {type: array, items: {type: string}}
         '400': {description: Invalid request}
         '401': {description: Login required}
@@ -591,7 +659,19 @@ paths:
           in: path
           required: true
           schema: {type: integer, minimum: 1, maximum: 2147483647}
+      requestBody:
+        description: Optionally verify and grant the exact missing workflow permissions atomically with assignment.
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [grant]
+              properties:
+                grant: {type: array, uniqueItems: true, items: {type: string}}
       responses:
+        '409': {description: Prerequisites changed}
         '204':
           description: Success
         '400': {description: Invalid request}
@@ -1152,6 +1232,7 @@ components:
       type: object
       required: [id, name, description, permissions]
       properties:
+        is_system: {type: boolean}
         id: {type: integer}
         name: {type: string}
         description: {type: string, nullable: true}

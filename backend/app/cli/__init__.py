@@ -6,7 +6,7 @@ from flask.cli import AppGroup
 from flask_security import hash_password
 
 from ..extensions import db
-from ..models import User
+from ..models import Role, User
 from ..permissions import ADMIN_PERMISSIONS
 from ..services.session import cleanup_expired
 
@@ -21,15 +21,27 @@ def bootstrap():
     password = os.getenv("ADMIN_PASSWORD", "")
     if not name or not email:
         raise click.ClickException("Set ADMIN_USERNAME and ADMIN_EMAIL")
+    label = os.getenv("ADMIN_ROLE_NAME", "admin").strip()
+    if not 1 <= len(label) <= 80:
+        raise click.ClickException("ADMIN_ROLE_NAME must contain 1 to 80 characters")
+    role = db.session.scalar(db.select(Role).filter_by(is_system=True))
+    if any(other is not role and other.name.casefold() == label.casefold()
+           for other in db.session.scalars(db.select(Role))):
+        raise click.ClickException("Admin role name already in use")
     matches = db.session.scalars(db.select(User).where(
         (User.username == name) | (db.func.lower(User.email) == email)
     )).unique().all()
     if matches:
         user = matches[0]
         if (len(matches) != 1 or user.username != name or user.email.lower() != email
-                or not user.has_role("admin")):
+                or not user.is_admin):
             raise click.ClickException("Admin identity conflict, no changes made")
-        click.echo("Admin already exists, unchanged")
+        if role.name != label:
+            role.name = label
+            db.session.commit()
+            click.echo("Admin role renamed")
+        else:
+            click.echo("Admin already exists, unchanged")
         return
     first_name = os.getenv("ADMIN_FIRST_NAME", "").strip() or "-"
     last_name = os.getenv("ADMIN_LAST_NAME", "").strip() or "-"
@@ -38,7 +50,10 @@ def bootstrap():
     if len(name) > 255 or not current_app.config["PASSWORD_POLICY"].accepts(password):
         raise click.ClickException("Check ADMIN_USERNAME and ADMIN_PASSWORD against the password policy")
     store = current_app.extensions["security"].datastore
-    role = store.find_role("admin") or store.create_role(name="admin", permissions=ADMIN_PERMISSIONS.copy())
+    if role:
+        role.name = label
+    else:
+        role = store.create_role(name=label, is_system=True, permissions=ADMIN_PERMISSIONS.copy())
     store.create_user(username=name, email=email, password=hash_password(password),
                       first_name=first_name, last_name=last_name,
                       active=True, roles=[role])

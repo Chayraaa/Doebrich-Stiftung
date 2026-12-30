@@ -1,0 +1,42 @@
+import { lazy } from 'react'
+import { useLocation, useNavigate, useParams, Navigate } from 'react-router-dom'
+import { useData, can, types } from './core'
+import { Load } from './ui'
+const Workspace = lazy(() => import('./Workspace'))
+
+export default function EditorRoute({ user }) {
+  const { id, kind, code } = useParams(),
+    navigate = useNavigate(),
+    location = useLocation()
+  const languages = useData('languages'),
+    record = useData(id ? 'publications/' + id : null)
+  const source = id ? record : languages
+  if (!languages.data || !source.data)
+    return <Load source={languages.error ? languages : source.error ? source : {}} />
+  const pub = id ? record.data : { type: kind }
+  if (!Object.hasOwn(types, pub.type) || !can(user, pub.type + (id ? '.read' : '.create')))
+    return <Navigate to="/" replace />
+  const langs = languages.data.items
+  const existing = pub.translations?.some((r) => r.language_code === code)
+  if (
+    !existing &&
+    (!langs.some((l) => l.code === code) ||
+      (id && (!can(user, pub.type + '.update') || pub.status === 'archived')))
+  )
+    return <Navigate to="/" replace />
+  const state = location.state
+  return (
+    <Workspace
+      initial={{ ...pub, language: code }}
+      user={user}
+      languages={langs}
+      back={() => navigate(state?.from || '/content')}
+      selectLanguage={(lang) =>
+        navigate((id ? '/editor/' + id : '/new/' + kind) + '/' + encodeURIComponent(lang), { state })
+      }
+      created={(pid) =>
+        navigate('/editor/' + pid + '/' + encodeURIComponent(code), { replace: true, state })
+      }
+    />
+  )
+}

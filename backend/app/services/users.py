@@ -42,12 +42,13 @@ def locked_user(user_id):
                              .with_for_update(of=User).execution_options(populate_existing=True))
 
 
-def audit(user, action):
+def audit(user, action, role_name=None):
     """Record the current user's action on the target account.
 
     The audit entry is saved on the next commit.
     """
-    db.session.add(AuditLog(actor_user_id=current_user.id, target_user_id=user.id, action=action))
+    db.session.add(AuditLog(actor_user_id=current_user.id, target_user_id=user.id,
+                            action=action, role_name=role_name))
 
 
 def set_password(user, password, temporary):

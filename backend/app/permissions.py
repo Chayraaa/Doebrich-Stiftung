@@ -2,6 +2,7 @@ from enum import StrEnum
 
 
 class Permission(StrEnum):
+    AUDIT_READ = "audit.read"
     MEDIA_CREATE = "media.create"
     MEDIA_READ = "media.read"
     MEDIA_UPDATE = "media.update"
@@ -34,3 +35,23 @@ USER_LIST_PERMISSIONS = (
     Permission.USERS_READ, Permission.USERS_UPDATE, Permission.USERS_DELETE,
     Permission.USERS_ASSIGN_ROLE, Permission.USERS_RESET_PASSWORD,
 )
+
+
+# Suggested prerequisites for complete workflows in the admin UI.
+DEPENDENCIES = {
+    "audit.read": ["users.read", "roles.read"],
+    "users.assign_role": ["users.read", "roles.read"],
+    **{f"users.{a}": ["users.read"] for a in ("update", "delete", "reset_password")},
+    **{f"roles.{a}": ["roles.read"] for a in ("create", "update", "delete", "manage_permissions")},
+    **{f"media.{a}": ["media.read"] for a in ("create", "update", "delete")},
+}
+for kind in PUBLICATION_TYPES:
+    DEPENDENCIES[f"{kind}.delete"] = [f"{kind}.read"]
+    DEPENDENCIES[f"{kind}.publish"] = [f"{kind}.read", "media.read"]
+    for action in ("create", "update"):
+        DEPENDENCIES[f"{kind}.{action}"] = [f"{kind}.read", "media.read", "media.create"]
+
+
+def missing_permissions(values):
+    """List the prerequisites absent from a role's permission set."""
+    return sorted({p for value in values for p in DEPENDENCIES.get(value, [])}.difference(values))

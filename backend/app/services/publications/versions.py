@@ -112,6 +112,14 @@ def summary(row, full=False):
                   title=row.title, slug=row.slug, version=row.version,
                   published_revision_id=row.published_revision_id)
     if full:
+        latest = db.session.execute(
+            db.select(Revision.title, Revision.content)
+            .where(Revision.translation_id == row.id)
+            .order_by(Revision.id.desc()).limit(1)
+        ).first()
+        result["unversioned_changes"] = (
+            latest is None or latest.title != row.title or latest.content != row.content
+        )
         result["content"] = row.content
         result["media"] = [describe(m) for m in row.media] if current_user.has_permission("media.read") else []
     return result

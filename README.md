@@ -8,6 +8,8 @@ Für einen neuen Checkout .env.example nach .env kopieren und POSTGRES_PASSWORD,
 SECRET_KEY und SECURITY_PASSWORD_SALT setzen. Für jeden Wert separat
 `python -c "import secrets; print(secrets.token_hex(32))"` ausführen.
 Die Werte pro Umgebung getrennt und über Neustarts hinweg stabil halten.
+Mit `ADMIN_ROLE_NAME` (Standard `admin`) lässt sich die geschützte Rolle beim Bootstrap umbenennen. Bestehende Zuordnungen bleiben erhalten. Bei einem Namenskonflikt bricht der Bootstrap ab.
+
 ADMIN_USERNAME, ADMIN_FIRST_NAME, ADMIN_LAST_NAME und ADMIN_EMAIL setzen und für ADMIN_PASSWORD ein eigenes
 zufälliges Passwort gemäß den PASSWORD_*-Einstellungen generieren.
 
@@ -91,7 +93,7 @@ ADMIN_FIRST_NAME und ADMIN_LAST_NAME gelten nur beim ersten Anlegen des Admin-Ko
 Fehlende Namen erhalten beim Bootstrap und bei der Migration den Platzhalter `-`.
 Für den Zugriff genügt eines der Rechte `users.read`, `users.update`,
 `users.delete`, `users.assign_role` oder `users.reset_password`.
-Das Test-Frontend bietet eine lokale Suche und bei entsprechender Berechtigung
+Die Benutzerverwaltung bietet eine lokale Suche und bei entsprechender Berechtigung
 einen Passwort-Reset direkt am Konto. Allgemeine Bearbeitungs- und Löschrouten
 sind noch nicht implementiert.
 
@@ -107,6 +109,8 @@ Schreibende Aufrufe benötigen die Sitzung und den Header X-CSRF-Token.
 | PATCH | /api/roles/{role_id} | roles.update |
 | DELETE | /api/roles/{role_id} | roles.delete |
 | PUT, DELETE | /api/roles/{role_id}/permissions/{permission} | roles.manage_permissions |
+| PATCH | /api/roles/{role_id}/permissions | roles.manage_permissions |
+| GET | /api/audit-logs | audit.read |
 | PUT, DELETE | /api/users/{user_id}/roles/{role_id} | users.assign_role |
 
 POST nimmt z. B. `{"name":"Team","description":"Antragsbearbeitung"}` entgegen.
@@ -118,6 +122,52 @@ Die Systemrolle admin und ihre Mitglieder sind vor Änderungen der Zuordnungen
 geschützt. Benutzer können ihre eigenen Rollen nicht zuweisen oder entfernen.
 Für Änderungen an einer Rolle müssen alle betroffenen Rechte selbst vorhanden
 sein. Entferne vor dem Löschen einer Rolle sämtliche Mitgliedschaften.
+
+Die Sammeländerung erwartet `{"grant":["news.read"],"revoke":["news.delete"]}`.
+Alle Rechte werden gemeinsam geprüft und gespeichert. Das Aktivitätsprotokoll
+erfasst Konto- und Rollenaktionen mit Akteur, Zielkonto und Zeitpunkt.
+`search` durchsucht Aktionscodes und die sichtbaren Namen. Ohne Suchbegriff
+liefert die API die gesamte Historie, paginiert mit `limit` und `offset`.
+Kontodaten folgen den Leserechten der Benutzerliste, Rollennamen erfordern
+`roles.read`. Neue Einträge speichern den Rollennamen zum Ereigniszeitpunkt.
+Für bestehende Einträge übernimmt die Migration die noch verfügbaren Namen.
+
+## Adminbereich
+
+Nach `docker compose up --build` ist die Verwaltung unter
+http://localhost:5173 erreichbar. Die Oberfläche folgt der Browsersprache
+(Deutsch oder Englisch) und zunächst dem Farbschema des Systems. Über
+DE/EN lässt sich die Oberfläche unabhängig von der Beitragssprache wechseln.
+Die Auswahl von Sprache und Farbschema bleibt lokal im Browser.
+React Router stellt die Inhaltsliste unter `/content` und einzelne Typen
+unter `/content/{typ}` bereit. Der Editor verwendet `/editor/{id}/{sprache}`
+und `/new/{typ}/{sprache}`. Weitere Seiten sind `/account`, `/users`,
+`/roles`, `/roles/new`, `/roles/{id}` und `/audit`.
+Die gemeinsame Seitenvorschau bleibt bis zur Umsetzung des öffentlichen
+Layouts ausgeblendet. Die Details neben dem Editor gelten für alle Sprachen
+und werden beim manuellen Speichern übernommen.
+
+Die gemeinsamen shadcn/ui-Komponenten liegen in `frontend/src/components/ui`.
+Tailwind CSS verwendet die Farbvariablen aus `frontend/src/index.css`.
+Die Schrift Inter wird lokal über Fontsource ausgeliefert. Das Logo stammt
+von [der Stiftung](https://doebrich-stiftung.de/) und wird lokal ausgeliefert.
+
+Die Publikationsliste zeigt die Inhalte gemäß den Leserechten. Der Editor lädt
+Tiptap erst beim Öffnen eines Beitrags. Für Auswahlfelder liefert
+`GET /api/editor-options` die passenden Länder, Kirchen und geförderten
+Personen gemäß Erstellungs- und Bearbeitungsrechten. Uploads benötigen
+laufenden Objektspeicher. Neue Sprachfassungen zuerst speichern, danach
+gezielt veröffentlichen. Bestehende Sprachfassungen werden nach drei Sekunden
+Schreibpause automatisch gesichert. Diese Zwischensicherung aktualisiert
+Titel und Text der Arbeitsfassung auf dem Server. Sie bleibt beim erneuten
+Öffnen erhalten und erzeugt keinen Eintrag in der Versionshistorie.
+„Version speichern“ übernimmt auch die gemeinsamen Details und legt eine
+Revision an. Die öffentliche Fassung ändert sich erst mit „Veröffentlichen“.
+
+Frontend-Tests im Ordner `frontend` mit `npm ci`, `npx playwright install chromium`
+und `npm test` ausführen. Für vorhandenes Edge alternativ in PowerShell
+`$env:BROWSER_CHANNEL = 'msedge'` setzen. Die Tests starten einen eigenen
+Vite-Server und simulieren die API.
 
 ## Medien im Editor
 
@@ -238,6 +288,7 @@ erDiagram
         integer actor_user_id FK
         integer target_user_id FK
         varchar(64) action
+        varchar(255) role_name "nullable"
         timestamp_with_time_zone created_at
     }
     church {
@@ -347,6 +398,7 @@ erDiagram
     }
     role {
         integer id PK
+        boolean is_system
         varchar(80) name UK
         varchar(255) description "nullable"
         text permissions "nullable"

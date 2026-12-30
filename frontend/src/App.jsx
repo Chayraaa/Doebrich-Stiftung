@@ -1,112 +1,356 @@
-import { useEffect, useState } from 'react'
-import './App.css'
-import Account from './Account'
+import { Suspense, useDeferredValue } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom'
+import EditorRoute from './EditorRoute'
+import { useAsk } from './dialogs'
+import { language, setLanguage } from './core'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { Button } from '@/components/ui/button'
+import { useEffect, useState, useCallback } from 'react'
+import {
+  Files,
+  Newspaper,
+  MapPin,
+  CalendarDays,
+  BookOpen,
+  Church,
+  GraduationCap,
+  FileText,
+  BookMarked,
+  Landmark,
+  Users,
+  ShieldCheck,
+  History,
+  Menu,
+  LogOut,
+  Sun,
+  Moon,
+  X,
+} from 'lucide-react'
+import { api, can, form, groups, name, t, types, useTask } from './core'
+import { ErrorText, Field, Submit } from './ui'
+import { Account, UsersPage } from './People'
 import Roles from './Roles'
-
-async function write(path, data, method = 'POST') {
-  const csrf = await fetch('/api/auth/csrf')
-  if (!csrf.ok) throw new Error()
-  const { csrf_token } = await csrf.json()
-  return fetch('/api/' + path, {
-    method,
-    headers: { 'X-CSRF-Token': csrf_token, 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  })
+import Audit from './Audit'
+import Publications from './Publications'
+const icons = {
+  all: Files,
+  news: Newspaper,
+  foundation_news: Landmark,
+  travel_report: MapPin,
+  yearly_report: BookOpen,
+  event: CalendarDays,
+  revista: BookMarked,
+  page: FileText,
+  church_information: Church,
+  scholarship_profile: GraduationCap,
+  users: Users,
+  roles: ShieldCheck,
+  audit: History,
 }
-
+function Brand() {
+  return (
+    <>
+      <img className="brand light-brand" src="/stiftung.png" alt="Döbrich-Stiftung" />
+      <img className="brand dark-brand" src="/stiftung-dark.svg" alt="Döbrich-Stiftung" />
+    </>
+  )
+}
+// Wait for the new route's query subscriptions before removing the previous route's data.
+function ClearPreviousPage({ client }) {
+  useEffect(() => {
+    const timer = setTimeout(() => client.removeQueries({ type: 'inactive', fetchStatus: 'idle' }), 0)
+    return () => clearTimeout(timer)
+  }, [client])
+  return null
+}
 export default function App() {
-  const [user, setUser] = useState(null)
-  const [busy, setBusy] = useState(true)
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
-
-  function signedOut(message) {
-    setUser(null)
-    setError('')
-    setNotice(message)
+  const labels = {
+    all: t('Alle Inhalte', 'All content'),
+    ...groups,
+    account: t('Mein Konto', 'My account'),
   }
-
+  const [locale, setLocale] = useState(language)
+  const ask = useAsk(),
+    go = useNavigate(),
+    location = useLocation()
+  const parts = location.pathname.split('/'),
+    page =
+      parts[1] === 'content'
+        ? parts[2] || 'all'
+        : parts[1] === 'editor'
+          ? 'all'
+          : parts[1] === 'new'
+            ? parts[2]
+            : parts[1]
+  const [user, set] = useState(),
+    [message, notify] = useState(''),
+    [open, toggle] = useState(false)
+  // Keep the previous screen mounted until the destination can render.
+  const [client] = useState(
+    () =>
+      new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } }),
+  )
+  const displayed = useDeferredValue(location)
+  const scope = displayed.pathname
+    .replace(/^\/roles\/[^/]+$/, '/roles')
+    .replace(/^(\/editor\/\d+)\/[^/]+$/, '$1')
+  useEffect(() => {
+    if (!user) client.clear()
+  }, [client, user])
+  const [dark, theme] = useState(() =>
+    localStorage.theme
+      ? localStorage.theme === 'dark'
+      : matchMedia('(prefers-color-scheme: dark)').matches,
+  )
+  const { run, busy, error, clear } = useTask()
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+  }, [dark])
+  const out = useCallback(
+    (msg = '') => {
+      go('/login', { replace: true })
+      set(null)
+      notify(msg)
+      toggle(false)
+    },
+    [go],
+  )
   useEffect(() => {
     let active = true
-    async function restore() {
-      try {
-        const response = await fetch('/api/auth/me')
-        if (response.status === 401) return
-        if (!response.ok) throw new Error()
-        const profile = await response.json()
-        if (active) setUser(profile)
-      } catch {
-        if (active) setError('Die Sitzung konnte nicht geprüft werden.')
-      } finally {
-        if (active) setBusy(false)
-      }
+    api('auth/me')
+      .then((u) => {
+        if (active) set(u)
+      })
+      .catch((e) => {
+        if (active && e.status === 401) set(null)
+        else if (active) out(e.message)
+      })
+    function expire() {
+      out(t('Sitzung abgelaufen.', 'Session expired.'))
     }
-    restore()
-    return () => { active = false }
-  }, [])
-
-  async function submit(event) {
-    event.preventDefault()
-    const form = event.currentTarget
-    setBusy(true)
-    setError('')
-    setNotice('')
-    try {
-      if (user) {
-        const response = await write('auth/logout')
-        if (response.status !== 204 && response.status !== 401) throw new Error()
-        setUser(null)
-        return
-      }
-      const response = await write('auth/login', Object.fromEntries(new FormData(form)))
-      if (response.status === 401) setError('Benutzername oder Passwort ist falsch.')
-      else if (response.status === 429) setError('Zu viele Versuche. Bitte später erneut anmelden.')
-      else if (!response.ok) throw new Error()
-      else setUser((await response.json()).user)
-    } catch {
-      setError('Die Anfrage ist fehlgeschlagen. Bitte erneut versuchen.')
-    } finally {
-      setBusy(false)
+    window.addEventListener('expired', expire)
+    return () => {
+      active = false
+      window.removeEventListener('expired', expire)
     }
-  }
-
-  if (user) {
+  }, [out])
+  const switcher = (
+    <div className="preferences flex items-center gap-1 text-foreground">
+      <ToggleGroup
+        type="single"
+        size="sm"
+        variant="outline"
+        aria-label={t('Oberflächensprache', 'Interface language')}
+        value={locale}
+        onValueChange={(value) => {
+          if (!value) return
+          setLanguage(value)
+          setLocale(value)
+        }}
+      >
+        {['de', 'en'].map((code) => (
+          <ToggleGroupItem
+            key={code}
+            value={code}
+            lang={code}
+            title={code === 'de' ? 'Deutsch' : 'English'}
+            className="px-2 text-xs font-semibold data-[state=on]:bg-accent data-[state=on]:text-accent-foreground"
+          >
+            {code.toUpperCase()}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+      <Button
+        variant="ghost"
+        size="icon"
+        title={dark ? t('Helles Design', 'Light mode') : t('Dunkles Design', 'Dark mode')}
+        onClick={() => {
+          localStorage.theme = dark ? 'light' : 'dark'
+          theme(!dark)
+        }}
+      >
+        {dark ? <Sun /> : <Moon />}
+      </Button>
+    </div>
+  )
+  if (user === undefined) return null
+  if (!user)
     return (
-      <main className="workspace">
-        <header><span aria-hidden="true">D</span> Doebrich-Stiftung
-          <form onSubmit={submit} className="logout">
-            <strong>{user.username}</strong>
-            <button disabled={busy}>Abmelden</button>
+      <main className="login">
+        <section>
+          {switcher}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              const values = form(e)
+              notify('')
+              run(async () => set((await api('auth/login', 'POST', values)).user))
+            }}
+          >
+            <Brand />
+            <h1>{t('Anmelden', 'Sign in')}</h1>
+            {message && <p role="status">{message}</p>}
+            <Field label={t('Benutzername', 'Username')} autoComplete="username" name="username" />
+            <Field
+              label={t('Passwort', 'Password')}
+              name="password"
+              autoComplete="current-password"
+              type="password"
+            />
+            <ErrorText error={error} />
+            <Submit busy={busy}>{t('Anmelden', 'Sign in')}</Submit>
           </form>
-        </header>
-        {error && <p role="alert">{error}</p>}
-        <Roles user={user} write={write} signedOut={signedOut} setUser={setUser}>
-          <div className="account">
-            <h1>Mein Konto</h1>
-            <p>ID {user.id} · {user.roles.join(', ') || 'Keine Rolle'}</p>
-            <Account user={user} write={write} signedOut={signedOut} />
-          </div>
-        </Roles>
+        </section>
       </main>
     )
+  const allowed = (p) => can(user, p)
+  const editorial = Object.keys(types).filter((k) => allowed(k + '.read') || allowed(k + '.create'))
+  const manage = [
+    ...(user.can_list_users || allowed('users.create') ? ['users'] : []),
+    ...(allowed('roles.read') ? ['roles'] : []),
+    ...(allowed('audit.read') ? ['audit'] : []),
+  ]
+  const current = user.must_change_password || (!editorial.length && page === 'all') ? 'account' : page
+  function navigate(k) {
+    clear()
+    go(k === 'all' ? '/content' : Object.hasOwn(types, k) ? '/content/' + k : '/' + k)
+    toggle(false)
+    window.scrollTo(0, 0)
   }
-
+  function link(k) {
+    const Icon = icons[k]
+    return (
+      <button key={k} aria-current={current === k ? 'page' : undefined} onClick={() => navigate(k)}>
+        <Icon />
+        {labels[k]}
+      </button>
+    )
+  }
+  function nav(title, items) {
+    return (
+      items.length > 0 && (
+        <nav>
+          <h3>{title}</h3>
+          {items.map(link)}
+        </nav>
+      )
+    )
+  }
   return (
-    <main>
-      <header><span aria-hidden="true">D</span> Doebrich-Stiftung</header>
-      <form onSubmit={submit}>
-        <small>Verwaltung</small>
-        <h1>Anmelden</h1>
-        <label>Benutzername
-          <input name="username" autoComplete="username" required maxLength={255} />
-        </label>
-        <label>Passwort
-          <input name="password" type="password" autoComplete="current-password" required />
-        </label>
-        {notice && <p role="status">{notice}</p>}
-        {error && <p role="alert">{error}</p>}
-        <button disabled={busy}>{busy ? 'Bitte warten …' : 'Anmelden'}</button>
-      </form>
-    </main>
+    <div className="shell">
+      <div className="mobile">
+        <button className="icon" aria-label="Menu" onClick={() => toggle(true)}>
+          <Menu />
+        </button>
+        <Brand />
+        {switcher}
+      </div>
+      {open && (
+        <button className="scrim" aria-label={t('Schließen', 'Close')} onClick={() => toggle(false)} />
+      )}
+      <aside className={open ? 'open' : ''}>
+        <header>
+          <Brand />
+          <button
+            className="mobile icon"
+            onClick={() => toggle(false)}
+            aria-label={t('Schließen', 'Close')}
+          >
+            <X />
+          </button>
+        </header>
+        {!user.must_change_password && (
+          <div className="navigation">
+            {nav(t('Inhalte', 'Content'), editorial.length ? ['all', ...editorial] : [])}
+            {nav(t('Verwaltung', 'Administration'), manage)}
+          </div>
+        )}
+        <div className="bottom">
+          <button
+            className="profile"
+            aria-current={current === 'account' ? 'page' : undefined}
+            onClick={() => navigate('account')}
+          >
+            <b>
+              {user.first_name[0]}
+              {user.last_name[0]}
+            </b>
+            <span>
+              {name(user)}
+              <small>{labels.account}</small>
+            </span>
+          </button>
+          <div className="row">
+            {switcher}
+            <button
+              className="icon"
+              disabled={busy}
+              onClick={async () => {
+                if (
+                  !window.editorDirty ||
+                  (await ask(t('Änderungen verwerfen und abmelden?', 'Discard changes and sign out?')))
+                )
+                  run(async () => {
+                    await api('auth/logout', 'POST')
+                    out()
+                  })
+              }}
+            >
+              <LogOut />
+              {t('Abmelden', 'Sign out')}
+            </button>
+          </div>
+        </div>
+      </aside>
+      <Suspense fallback={null}>
+        <QueryClientProvider client={client}>
+          <main className="area" key={scope}>
+            <ClearPreviousPage client={client} />
+            <ErrorText error={error} />
+            <Routes location={displayed}>
+              <Route path="/account" element={<Account user={user} out={out} />} />
+              {!user.must_change_password && (
+                <>
+                  {manage.includes('users') && (
+                    <Route path="/users" element={<UsersPage user={user} />} />
+                  )}
+                  {manage.includes('roles') && (
+                    <Route path="/roles/:roleId?" element={<Roles user={user} />} />
+                  )}
+                  {manage.includes('audit') && <Route path="/audit" element={<Audit />} />}
+                  {editorial.length > 0 && (
+                    <>
+                      <Route
+                        path="/content"
+                        element={<Publications user={user} kind="" title={labels.all} />}
+                      />
+                      {editorial.map((k) => (
+                        <Route
+                          key={k}
+                          path={'/content/' + k}
+                          element={<Publications user={user} kind={k} title={labels[k]} />}
+                        />
+                      ))}
+                      <Route path="/new/:kind/:code" element={<EditorRoute user={user} />} />
+                      <Route path="/editor/:id/:code" element={<EditorRoute user={user} />} />
+                    </>
+                  )}
+                </>
+              )}
+              <Route
+                path="*"
+                element={
+                  <Navigate
+                    to={!user.must_change_password && editorial.length ? '/content' : '/account'}
+                    replace
+                  />
+                }
+              />
+            </Routes>
+          </main>
+        </QueryClientProvider>
+      </Suspense>
+    </div>
   )
 }

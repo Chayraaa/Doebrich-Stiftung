@@ -62,9 +62,16 @@ def test_revisions(editor):
     assert editor.patch(tr, json=change).json["version"] == 2
     assert editor.patch(tr, json=change).status_code == 409
     revisions = tr + "/revisions"
+    for version in (2, 3, 4):
+        autosave = dict(version=version, title=f"Entwurf {version}", autosave=True)
+        assert editor.patch(tr, json=autosave).json["version"] == version + 1
+    assert editor.get(tr).json["unversioned_changes"] is True
     assert len(editor.get(revisions).json["items"]) == 1
-    assert editor.post(revisions + "/1/restore", json=dict(version=2)).json["title"] == DE["title"]
+    assert editor.patch(tr, json=dict(version=5, title="Entwurf 4")).status_code == 200
+    assert editor.get(tr).json["unversioned_changes"] is False
     assert len(editor.get(revisions).json["items"]) == 2
+    assert editor.post(revisions + "/1/restore", json=dict(version=6)).json["title"] == DE["title"]
+    assert len(editor.get(revisions).json["items"]) == 3
     assert editor.delete(tr).status_code == 409
     assert editor.delete(path).status_code == 204
 

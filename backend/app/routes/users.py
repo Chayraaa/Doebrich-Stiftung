@@ -75,6 +75,6 @@ def reset_password(id):
     user = locked_user(id)
     if not user:
         return {"error": "Unknown user"}, 404
-    if user.id == current_user.id or (user.roles and not current_user.has_role("admin")):
+    if user.id == current_user.id or (user.roles and not current_user.is_admin):
         return {"error": "Forbidden"}, 403
     return issue_initial(user)

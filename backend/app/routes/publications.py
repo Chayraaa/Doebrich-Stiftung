@@ -6,6 +6,7 @@ from sqlalchemy.orm import defer
 from werkzeug.exceptions import BadRequest, Conflict, HTTPException, NotFound
 
 from ..extensions import db
+from ..models import Church, Country, ScholarshipRecipient
 from ..models import Language, Publication, PublicationRevision as Revision
 from ..security import authenticated, public
 from ..services.publications import catalog, details, versions, workflow
@@ -37,6 +38,26 @@ def editing(pid, action="update"):
     if detail.publication.status == "archived":
         raise Conflict("Restore the publication before editing")
     return detail
+
+
+@editor.get("/editor-options")
+@authenticated
+def options():
+    """Only expose choices for the publication types the editor can change."""
+    result = {}
+    for key, model, kinds in (
+        ("countries", Country, ("news", "travel_report")),
+        ("churches", Church, ("church_information",)),
+        ("recipients", ScholarshipRecipient, ("scholarship_profile",)),
+    ):
+        if not any(current_user.has_permission(f"{kind}.{action}")
+                   for kind in kinds for action in ("create", "update")):
+            continue
+        label = (model.first_name + " " + model.last_name
+                 if model is ScholarshipRecipient else model.name)
+        rows = db.session.execute(db.select(model.id, label).order_by(label, model.id))
+        result[key] = [dict(id=ident, name=name) for ident, name in rows]
+    return result
 
 
 @editor.get("/languages")

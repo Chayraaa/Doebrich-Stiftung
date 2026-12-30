@@ -63,3 +63,29 @@ def test_delegation(admin):
         assert call(admin, "DELETE", path).status_code == 204
     assert member.get("/api/role-assignments").status_code == 403
     assert call(admin, "DELETE", role).status_code == 204
+
+
+def test_bootstrap_rename(admin, monkeypatch):
+    login(admin)
+    runner = admin.application.test_cli_runner()
+    monkeypatch.setenv("ADMIN_ROLE_NAME", "Leitung")
+    assert runner.invoke(args=["admin", "bootstrap"]).exit_code == 0
+    role = admin.get("/api/roles").json["roles"][0]
+    assert role["is_system"] and role["name"] == "Leitung"
+    assert call(admin, "DELETE", f"roles/{role['id']}").status_code == 403
+    assert call(admin, "POST", "roles", {"name": "team"}).status_code == 201
+    monkeypatch.setenv("ADMIN_ROLE_NAME", "Team")
+    assert runner.invoke(args=["admin", "bootstrap"]).exit_code != 0
+
+
+def test_prerequisites_and_grouped_changes(admin):
+    login(admin)
+    uid = send(admin, data=account).json["id"]
+    rid = call(admin, "POST", "roles", {"name": "team"}).json["id"]
+    assert call(admin, "PUT", f"roles/{rid}/permissions/audit.read").status_code == 204
+    path = f"users/{uid}/roles/{rid}"
+    assert call(admin, "PUT", path, {"grant": []}).status_code == 409
+    assert call(admin, "PUT", path, {"grant": ["roles.read", "users.read"]}).status_code == 204
+    log = admin.get("/api/audit-logs?grouped=true&offset=1&limit=1").json
+    assert len(log["items"][0]["changes"]) == 3
+    assert admin.get("/api/audit-logs").json["total"] == log["total"] + 2

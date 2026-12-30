@@ -11,6 +11,7 @@ def admin(client, monkeypatch):
     app = client.application
     with app.app_context():
         db.create_all()
+    monkeypatch.setenv("ADMIN_ROLE_NAME", "admin")
     monkeypatch.setenv("ADMIN_USERNAME", "admin")
     monkeypatch.setenv("ADMIN_FIRST_NAME", "Ada")
     monkeypatch.setenv("ADMIN_LAST_NAME", "Beispiel")
