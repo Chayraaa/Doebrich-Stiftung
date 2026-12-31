@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, BookOpen, Download, FileText, Images, MapPin } from 'lucide-react'
-import { types, places, eventGroup } from './catalog'
-import { useFoundation } from './foundation'
+import { types, places, eventGroup, supplementPath } from './catalog'
 
 const href = (item) => '/de/' + item.path
 const date = (value) => new Date(value).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' })
@@ -126,7 +125,6 @@ function Pdf({ item }) {
 }
 
 function Publication({ item }) {
-  const { site_settings: site } = useFoundation()
   if (item.type === 'yearly_report')
     return (
       <article className="annual-row">
@@ -138,8 +136,7 @@ function Publication({ item }) {
         <Pdf item={item} />
       </article>
     )
-  const issue = item.details.issue_number
-  const supplements = site?.supplements?.filter((s) => Number(s.issue) === Number(issue)) || []
+  const supplement = supplementPath(item.details)
   return (
     <article className="issue">
       <Link to={href(item)}>
@@ -150,11 +147,17 @@ function Publication({ item }) {
       </Link>
       <div className="issue-actions">
         <Pdf item={item} />
-        {supplements.map((s) => (
-          <a key={s.path} href={s.path}>
-            Zusatzmaterial <ArrowUpRight />
+        {item.details.supplement_links?.map(({ path, title }) => (
+          <a key={path} href={path}>
+            {title}
+            <ArrowUpRight />
           </a>
         ))}
+        {supplement && (
+          <a href={supplement}>
+            Zusatzmaterial <ArrowUpRight />
+          </a>
+        )}
       </div>
     </article>
   )

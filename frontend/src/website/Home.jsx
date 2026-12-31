@@ -1,8 +1,9 @@
 import { useFoundation } from './foundation'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, ArrowLeft, MapPin, MoveRight, BookOpen, Files, Globe2 } from 'lucide-react'
-import { newsLabel } from './catalog'
+import { ArrowRight, ArrowLeft, MapPin, MoveRight, BookOpen } from 'lucide-react'
+import { Thumbnail } from './Cards'
+import { newsLabel, sections, types } from './catalog'
 
 const slides = [
   [71, 'Guatemala', 'Sortieren der Kaffeekirschen'],
@@ -54,18 +55,57 @@ function Hero() {
   )
 }
 
-export function Publications() {
+function Publications({ live }) {
+  const issues = live
+    .filter((p) => p.type === 'revista' && p.pdf_id)
+    .sort((a, b) => b.details.issue_number - a.details.issue_number)
+    .slice(0, 3)
+  const year = live
+    .filter((p) => p.type === 'yearly_report' && p.year)
+    .sort((a, b) => b.year - a.year)[0]?.year
+  const trip = live
+    .filter((p) => p.type === 'travel_report' && p.cover_id)
+    .sort((a, b) => b.year - a.year)[0]
+  const travelPhoto = <img className="archive-trip" loading="lazy" src={photo(7)} alt="" />
   return (
     <div className="web-pubs">
       {[
-        ['Revista', 'revista', BookOpen, 'Das Informationsblatt der Stiftung'],
-        ['Jahresberichte', 'die-stiftung/jahresberichte', Files, 'Stiftungsarbeit und Finanzen'],
-        ['Reiseberichte', 'partnerkirchen/reiseberichte', Globe2, 'Besuche bei den Partnerkirchen'],
-      ].map(([label, path, Icon, description]) => (
-        <Link key={path} to={'/de/' + path}>
-          <Icon />
+        [
+          'revista',
+          'Das Informationsblatt der Stiftung',
+          issues.length ? (
+            issues.map((p) => <Thumbnail key={p.id} id={p.pdf_id} fallback={<BookOpen />} />)
+          ) : (
+            <BookOpen />
+          ),
+        ],
+        [
+          'yearly_report',
+          'Stiftungsarbeit und Finanzen',
+          <>
+            <svg viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice">
+              {Array.from({ length: 22 }, (_, i) => (
+                <path
+                  key={i}
+                  d={`M-20 ${70 + i * 9} C110 ${-80 + i * 9} 220 ${330 - i * 3} 430 ${20 + i * 9}`}
+                />
+              ))}
+            </svg>
+            <b>{year || 'Berichte'}</b>
+          </>,
+        ],
+        [
+          'travel_report',
+          'Besuche bei den Partnerkirchen',
+          <Thumbnail key="trip" id={trip?.cover_id} fallback={travelPhoto} />,
+        ],
+      ].map(([kind, description, art]) => (
+        <Link key={kind} to={'/de/' + sections[kind]}>
+          <div className={'pub-art ' + kind} aria-hidden="true">
+            {art}
+          </div>
           <h3>
-            {label}
+            {types[kind]}
             <ArrowRight />
           </h3>
           <span>{description}</span>
@@ -92,7 +132,7 @@ function Story({ item }) {
     </Link>
   )
 }
-export default function Home({ news }) {
+export default function Home({ news, live = [] }) {
   const { foundation } = useFoundation()
   const featured = news.slice(0, 3)
   return (
@@ -136,8 +176,13 @@ export default function Home({ news }) {
         </div>
       </section>
       <section className="web-section">
-        <h2>Veröffentlichungen</h2>
-        <Publications />
+        <div className="web-section-title">
+          <h2>Veröffentlichungen</h2>
+          <Link to="/de/veroeffentlichungen">
+            Alle ansehen <MoveRight />
+          </Link>
+        </div>
+        <Publications live={live} />
       </section>
     </>
   )

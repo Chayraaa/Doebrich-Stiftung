@@ -6,7 +6,13 @@ import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Plus, Files } from 'luci
 import { can, date, statuses, t, types, useData, name } from './core'
 import { Dialog, Load, Pager, SearchBox, Visibility } from './ui'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { useReactTable, getCoreRowModel, flexRender, functionalUpdate } from '@tanstack/react-table'
+import {
+  useReactTable,
+  getExpandedRowModel,
+  getCoreRowModel,
+  flexRender,
+  functionalUpdate,
+} from '@tanstack/react-table'
 import { FilterMenu, ColumnMenu, Chips } from './CatalogMenu'
 import { labels, defaultSort, sizes, cleanFilters, split, catalogQuery } from './catalogFilters'
 import './catalog.css'
@@ -29,7 +35,11 @@ function useListScroll() {
 
 function readView(key, defaults) {
   try {
-    return { ...defaults, ...JSON.parse(localStorage.getItem(key)), title: true }
+    return {
+      ...defaults,
+      ...JSON.parse(localStorage.getItem(key)),
+      title: true,
+    }
   } catch {
     return defaults
   }
@@ -89,6 +99,8 @@ export default function Publications({ user, kind, title }) {
   const [search, setSearch] = useState(raw.search?.slice(0, 255) || '')
   const state = { search, status, sort, page, size }
   const list = useData(viewable ? catalogQuery(ctx, filters, state) : null, 180)
+  const hierarchy = useData(viewable ? 'editor-options?scope=hierarchy' : null)
+  const parents = new Map(hierarchy.data?.items?.map((p) => [p.id, p]))
   useListScroll()
   function update(patch = {}, next = filters) {
     const params = { ...state, page: 0, ...patch }
@@ -105,7 +117,12 @@ export default function Publications({ user, kind, title }) {
       (item.id ? '/editor/' + item.id : '/new/' + item.type) +
         '/' +
         encodeURIComponent(item.language),
-      { state: { from: location.pathname + location.search, scroll: window.scrollY } },
+      {
+        state: {
+          from: location.pathname + location.search,
+          scroll: window.scrollY,
+        },
+      },
     )
   }
   function translation(pub) {
@@ -129,7 +146,9 @@ export default function Publications({ user, kind, title }) {
     title: (p) => (
       <span>
         <strong>{translation(p)?.title || '#' + p.id}</strong>
-        {p.type === 'page' && !visible.path ? (
+        {kind && kind !== p.type ? (
+          <small>{types[p.type]}</small>
+        ) : p.type === 'page' && !visible.path ? (
           <small>/{p.details.identifier?.replace(/^\//, '')}</small>
         ) : !kind && visible.type === false ? (
           <small>{types[p.type]}</small>
@@ -173,6 +192,8 @@ export default function Publications({ user, kind, title }) {
   const table = useReactTable({
     data: list.data?.items || [],
     columns,
+    getSubRows: (p) => p.children,
+    getExpandedRowModel: getExpandedRowModel(),
     getCoreRowModel: getCoreRowModel(),
     getRowId: (p) => String(p.id),
     manualSorting: true,
@@ -281,6 +302,20 @@ export default function Publications({ user, kind, title }) {
           </div>
           <Chips ctx={ctx} filters={filters} apply={(next) => update({}, next)} reset={reset} />
           <Load source={list}>
+            {table.getCanSomeRowsExpand() && (
+              <div className="tree-actions">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => table.toggleAllRowsExpanded(!table.getIsSomeRowsExpanded())}
+                >
+                  {table.getIsSomeRowsExpanded() ? <ChevronDown /> : <ChevronRight />}
+                  {table.getIsSomeRowsExpanded()
+                    ? t('Alle einklappen', 'Collapse all')
+                    : t('Alle ausklappen', 'Expand all')}
+                </Button>
+              </div>
+            )}
             <div className="catalog-scroll">
               <table className="catalog">
                 <thead>
@@ -309,7 +344,12 @@ export default function Publications({ user, kind, title }) {
                 <tbody>
                   {table.getRowModel().rows.map((row) => {
                     const pub = row.original
-                    const open = () => edit({ ...pub, language: translation(pub)?.language_code })
+                    const parent = parents.get(pub.parent_id)
+                    const open = () =>
+                      edit({
+                        ...pub,
+                        language: translation(pub)?.language_code,
+                      })
                     return (
                       <tr key={row.id} onClick={open}>
                         {row.getVisibleCells().map((cell) => (
@@ -319,14 +359,59 @@ export default function Publications({ user, kind, title }) {
                             data-label={cell.column.columnDef.header}
                           >
                             {cell.column.id === 'title' ? (
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  open()
-                                }}
+                              <div
+                                className="tree-title"
+                                style={{ paddingInlineStart: Math.min(row.depth, 5) * 18 }}
                               >
-                                {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                              </button>
+                                {row.depth > 0 && (
+                                  <span className="tree-branch" aria-hidden="true" />
+                                )}
+                                {row.getCanExpand() && (
+                                  <button
+                                    type="button"
+                                    className="tree-toggle"
+                                    aria-label={
+                                      translation(pub)?.title +
+                                      ' · ' +
+                                      pub.children.length +
+                                      ' ' +
+                                      t('Unterseiten', 'Subpages')
+                                    }
+                                    aria-expanded={row.getIsExpanded()}
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      row.toggleExpanded()
+                                    }}
+                                  >
+                                    <ChevronRight />
+                                    {pub.children.length}
+                                  </button>
+                                )}
+                                <div className="tree-label">
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      open()
+                                    }}
+                                  >
+                                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                                  </button>
+                                  {parent && !row.depth && (
+                                    <button
+                                      className="tree-parent"
+                                      onClick={(e) => {
+                                        e.stopPropagation()
+                                        edit({
+                                          ...parent,
+                                          language: Object.keys(parent.titles)[0],
+                                        })
+                                      }}
+                                    >
+                                      ↳ {parent.titles.de || Object.values(parent.titles)[0]}
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
                             ) : (
                               flexRender(cell.column.columnDef.cell, cell.getContext())
                             )}

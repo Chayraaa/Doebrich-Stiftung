@@ -348,7 +348,7 @@ paths:
     get:
       description: Reference data scoped to accessible publication types
       parameters:
-        - {name: scope, in: query, schema: {type: string, enum: [catalog]}}
+        - {name: scope, in: query, schema: {type: string, enum: [catalog, hierarchy]}}
       responses:
         '200': {description: 'Lists of available countries, churches and recipients'}
   /api/audit-logs:
@@ -676,6 +676,7 @@ paths:
   /api/publications:
     get:
       parameters:
+        - {name: hierarchy, in: query, schema: {type: string, enum: [tree, roots, children]}}
         - {name: language, in: query, schema: {type: string, maxLength: 35, minLength: 1}}
         - {name: type, in: query, schema: {type: string, enum: [news, foundation_news, travel_report, yearly_report, event, revista, page, church_information, scholarship_profile]}}
         - {name: status, in: query, schema: {type: string, enum: [draft, published, archived]}}
@@ -1605,7 +1606,7 @@ components:
     SiteSettings:
       type: object
       additionalProperties: false
-      required: [version, statutes_path, volunteers, cooperation, revista_title, revista_text, supplements, downloads_path]
+      required: [version, statutes_path, volunteers, cooperation, revista_title, revista_text, downloads_path]
       properties:
         version: {type: integer, minimum: 0}
         statutes_path: {type: string, maxLength: 2000, minLength: 1}
@@ -1613,16 +1614,6 @@ components:
         cooperation: {type: string, maxLength: 2000, minLength: 1}
         revista_title: {type: string, maxLength: 160, minLength: 1}
         revista_text: {type: string, maxLength: 2000, minLength: 1}
-        supplements:
-          type: array
-          maxItems: 500
-          items:
-            type: object
-            additionalProperties: false
-            required: [issue, path]
-            properties:
-              issue: {type: integer, minimum: 1, maximum: 999999}
-              path: {type: string, minLength: 1, maxLength: 2000}
         downloads_path: {type: string, maxLength: 2000, minLength: 1}
     FoundationUpdate:
       type: object
@@ -1971,12 +1962,26 @@ components:
       properties:
         issue_number: {type: integer, minimum: 1, maximum: 2147483647}
         release_year: {type: integer, minimum: 1, maximum: 9999}
+        supplement_links:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            additionalProperties: false
+            required: [path, title]
+            properties:
+              path: {type: string, minLength: 5, maxLength: 2000}
+              title: {type: string, minLength: 1, maxLength: 255, pattern: '\S'}
+        supplement_page: {type: string, nullable: true, minLength: 5, maxLength: 2000}
+        supplement_pdf_id: {type: integer, nullable: true, minimum: 1, maximum: 2147483647}
     NewPage:
       type: object
       additionalProperties: false
       required: [type, details, translation]
       properties:
         type: {type: string, enum: [page]}
+        parent_id: {type: integer, nullable: true, minimum: 1, maximum: 2147483647}
+        sort_order: {type: integer, minimum: 0, maximum: 2147483647}
         details: {$ref: '#/components/schemas/NewPageDetails'}
         translation: {$ref: '#/components/schemas/NewTranslation'}
     NewPageDetails:
@@ -2116,12 +2121,26 @@ components:
       properties:
         issue_number: {type: integer, minimum: 1, maximum: 2147483647}
         release_year: {type: integer, minimum: 1, maximum: 9999}
+        supplement_links:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            additionalProperties: false
+            required: [path, title]
+            properties:
+              path: {type: string, minLength: 5, maxLength: 2000}
+              title: {type: string, minLength: 1, maxLength: 255, pattern: '\S'}
+        supplement_page: {type: string, nullable: true, minLength: 5, maxLength: 2000}
+        supplement_pdf_id: {type: integer, nullable: true, minimum: 1, maximum: 2147483647}
     EditPage:
       type: object
       additionalProperties: false
       required: [type, details, version]
       properties:
         type: {type: string, enum: [page]}
+        parent_id: {type: integer, nullable: true, minimum: 1, maximum: 2147483647}
+        sort_order: {type: integer, minimum: 0, maximum: 2147483647}
         details: {$ref: '#/components/schemas/EditPageDetails'}
         version: {type: integer, minimum: 1, maximum: 2147483647}
     EditPageDetails:

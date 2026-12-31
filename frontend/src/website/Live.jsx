@@ -1,8 +1,7 @@
 import { ReferenceSummary } from './Information'
-import { useFoundation } from './foundation'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { releases, sections, types } from './catalog'
+import { releases, sections, types, supplementPath } from './catalog'
 import { Document } from './content'
 const pathOf = (path) => '/de/' + path
 export default function Live({ id, language }) {
@@ -26,7 +25,6 @@ export default function Live({ id, language }) {
   return <Article item={item} />
 }
 export function Article({ item }) {
-  const { site_settings: site } = useFoundation()
   const d = item.details || {}
   const blocks = item.content?.content || []
   const content = blocks.filter((b, i) => {
@@ -107,13 +105,14 @@ export function Article({ item }) {
             rendered
           )}
           {item.type === 'revista' &&
-            site?.supplements
-              ?.filter((s) => s.issue === Number(d.issue_number))
-              .map((s) => (
-                <a key={s.issue} href={s.path}>
-                  Weitere Dokumentation zur Revista {s.issue}
-                </a>
-              ))}
+            d.supplement_links?.map(({ path, title }) => (
+              <p key={path}>
+                <a href={path}>{title}</a>
+              </p>
+            ))}
+          {item.type === 'revista' && supplementPath(d) && (
+            <a href={supplementPath(d)}>Zusatzmaterial zur Revista {d.issue_number}</a>
+          )}
         </div>
       </div>
     </div>

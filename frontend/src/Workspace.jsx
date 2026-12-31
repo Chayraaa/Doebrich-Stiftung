@@ -1,3 +1,7 @@
+import { usePages } from './pageOptions'
+import Hierarchy from './Hierarchy'
+import { WebsiteResource } from './WebsiteResource'
+import { supplementPath } from './website/catalog'
 import { publicItem, managedPage } from './website/catalog'
 import { SearchSelect } from '@/components/ui/search-select'
 import { Select } from '@/components/ui/select'
@@ -29,6 +33,65 @@ function localDate(value) {
   if (!value) return ''
   const d = new Date(value)
   return new Date(+d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+}
+function ExtraPages({ value, set }) {
+  const pages = usePages(true)
+  const links = value.supplement_links || []
+  const label = t('Weitere Seite verlinken', 'Link another page')
+  return (
+    <>
+      {links.map(({ path, title }) => (
+        <div key={path} className="grid gap-2">
+          <a href={path} target="_blank" rel="noreferrer" className="text-primary break-all">
+            {path}
+          </a>
+          <label>
+            {t('Linktext', 'Link text')}
+            <input
+              required
+              maxLength={255}
+              value={title}
+              onChange={(e) =>
+                set({
+                  supplement_links: links.map((link) =>
+                    link.path === path ? { path, title: e.target.value } : link,
+                  ),
+                })
+              }
+            />
+          </label>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => set({ supplement_links: links.filter((l) => l.path !== path) })}
+          >
+            {t('Entfernen', 'Remove')}
+          </Button>
+        </div>
+      ))}
+      {links.length < 50 && (
+        <SearchSelect
+          label={label}
+          placeholder={label}
+          value={null}
+          showPath
+          searchLabel={t('Seite suchen', 'Find page')}
+          empty={t('Keine Treffer', 'No matches')}
+          options={(pages.data || []).filter(
+            ([path]) => path !== value.supplement_page && !links.some((l) => l.path === path),
+          )}
+          onChange={(path) =>
+            set({
+              supplement_links: [
+                ...links,
+                { path, title: pages.data.find((p) => p[0] === path)[1].slice(0, 255) },
+              ],
+            })
+          }
+        />
+      )}
+    </>
+  )
 }
 function Details({ user, type, value, set, options }) {
   const labels = {
@@ -161,6 +224,22 @@ function Details({ user, type, value, set, options }) {
           />
         )
       })}
+      {type === 'revista' && (
+        <WebsiteResource
+          user={user}
+          label={t('Zusatzmaterial', 'Supplement')}
+          value={supplementPath(value)}
+          removable
+          onChange={(path) => {
+            const pdf = path.startsWith('/media/')
+            set({
+              supplement_pdf_id: pdf ? Number(path.slice(7)) : null,
+              supplement_page: pdf ? null : path || null,
+            })
+          }}
+        />
+      )}
+      {type === 'revista' && <ExtraPages value={value} set={set} />}
     </div>
   )
 }
@@ -233,11 +312,14 @@ export default function Workspace({ initial, languages, user, back, selectLangua
   const path = 'publications/' + pub.id
   const base = path + '/translations/' + encodeURIComponent(code)
   const options = useData('editor-options')
-  const read = can(user, pub.type + '.read')
-  function done(result, translation) {
+  const read = can(user, (pub.permission_type || pub.type) + '.read')
+  function done(result, translation, newChild = false) {
     if (!read || !pub.id) {
       mark(false)
-      return read ? created(result.id) : back()
+      client.invalidateQueries({ queryKey: ['editor-options?scope=hierarchy'] })
+      return read
+        ? created(result.id, newChild, result.permission_type || pub.permission_type || pub.type)
+        : back()
     }
     const next = result || pub
     const translations = next.translations.map((item) =>
@@ -294,7 +376,10 @@ export default function Workspace({ initial, languages, user, back, selectLangua
               key={c}
               aria-pressed={c === code}
               disabled={
-                !row && !!pub.id && (!can(user, pub.type + '.update') || pub.status === 'archived')
+                !row &&
+                !!pub.id &&
+                (!can(user, (pub.permission_type || pub.type) + '.update') ||
+                  pub.status === 'archived')
               }
               onClick={() => {
                 if (code !== c) selectLanguage(c)
@@ -367,7 +452,7 @@ function Edit({
     ),
     [details, setDetails] = useState(pub.details || {}),
     [modal, show] = useState('')
-  const allowed = (a) => can(user, pub.type + '.' + a),
+  const allowed = (a) => can(user, (pub.permission_type || pub.type) + '.' + a),
     archive = pub.status === 'archived',
     editable = !archive && allowed(pub.id ? 'update' : 'create')
   const publish = allowed('publish'),
@@ -375,7 +460,14 @@ function Edit({
   const [textDirty, setTextDirty] = useState(false)
   const [savedDetails, setSavedDetails] = useState(pub.details || {})
   const [detailsVersion, setDetailsVersion] = useState(version)
-  const changedDetails = JSON.stringify(details) !== JSON.stringify(savedDetails)
+  const [placement, place] = useState({
+    parent_id: pub.parent_id ?? null,
+    sort_order: pub.sort_order ?? 0,
+  })
+  const [savedPlacement, remember] = useState(placement)
+  const hierarchy = pub.type === 'page' ? placement : {}
+  const changedDetails =
+    placement !== savedPlacement || JSON.stringify(details) !== JSON.stringify(savedDetails)
   useEffect(() => mark(textDirty || changedDetails), [textDirty, changedDetails, mark])
   const [translationVersion, setVersion] = useState(row?.version)
   const [saving, savingNow] = useState(false)
@@ -411,7 +503,13 @@ function Edit({
           notify('draft')
         }
         client.setQueryData([base], {
-          data: { ...row, unversioned_changes: true, ...saved, title: title.trim(), content },
+          data: {
+            ...row,
+            unversioned_changes: true,
+            ...saved,
+            title: title.trim(),
+            content,
+          },
         })
       } catch (e) {
         setAutoError(e.message)
@@ -440,7 +538,11 @@ function Edit({
     mark(true)
     setTextDirty(true)
   }
-  const release = { version, language_code: code, translation_version: translationVersion }
+  const release = {
+    version,
+    language_code: code,
+    translation_version: translationVersion,
+  }
   function close() {
     if (!busy) {
       show('')
@@ -449,7 +551,10 @@ function Edit({
   }
   function applySaved(saved, result, noticeType) {
     client.setQueryData([base], { data: saved })
-    client.invalidateQueries({ queryKey: [base + '/revisions'], refetchType: 'none' })
+    client.invalidateQueries({
+      queryKey: [base + '/revisions'],
+      refetchType: 'none',
+    })
     setVersion(saved.version)
     setAutoError('')
     setTextDirty(false)
@@ -499,13 +604,29 @@ function Edit({
   function submit(e) {
     e.preventDefault()
     if (saving || !editable || !content || !title.trim()) return
+    const newChild = e.nativeEvent.submitter?.name === 'newChild'
     run(async () => {
       const translation = { title: title.trim(), content, language_code: code }
       if (!pub.id)
-        return done(await api('publications', 'POST', { type: pub.type, details, translation }))
+        return done(
+          await api('publications', 'POST', {
+            type: pub.type,
+            details,
+            translation,
+            ...hierarchy,
+          }),
+          null,
+          newChild,
+        )
       let result
       if (changedDetails) {
-        result = await api(path, 'PATCH', { type: pub.type, version: detailsVersion, details })
+        result = await api(path, 'PATCH', {
+          type: pub.type,
+          version: detailsVersion,
+          details,
+          ...hierarchy,
+        })
+        remember(placement)
         setDetailsVersion(result.version)
         setSavedDetails(details)
       }
@@ -638,7 +759,7 @@ function Edit({
             </div>
           )}
         </section>
-        <fieldset disabled={busy || !editable} className="editor-details">
+        <fieldset disabled={busy} className="editor-details">
           <h3>{metadata}</h3>
           <small>{t('Gilt für alle Sprachen', 'Applies to all languages')}</small>
           {changedDetails && pub.id && (
@@ -649,7 +770,14 @@ function Edit({
               )}
             </small>
           )}
-          {info}
+          <fieldset disabled={!editable} className="min-w-0">
+            {info}
+          </fieldset>
+          <Hierarchy
+            editable={editable}
+            {...{ pub, code, user, placement, place }}
+            canSubmit={!saving && !!content && !!title.trim()}
+          />
         </fieldset>
       </div>
       <AnimatePresence>{modal && renderDialog()}</AnimatePresence>

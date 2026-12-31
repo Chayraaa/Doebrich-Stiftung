@@ -71,6 +71,8 @@ def snapshot(detail, translation, publish=False):
     """Record an immutable language snapshot including shared metadata and file usage."""
     data = serialize(detail)
     ids = media_ids(translation.content)
+    if data.get("supplement_pdf_id"):
+        ids.add(data["supplement_pdf_id"])
     if data.get("thumbnail_id"):
         ids.add(data["thumbnail_id"])
     row = Revision(translation=translation, author_id=current_user.id,

@@ -1,3 +1,4 @@
+import re
 from datetime import date, datetime
 
 from flask_security import current_user
@@ -20,10 +21,37 @@ def require(kind, action):
         raise Forbidden()
 
 
+def scopes():
+    """Resolve each publication's permission type from its top-level ancestor."""
+    kind = db.case(*[(db.exists().where(model.publication_id == Publication.id), name)
+                     for name, model in MODELS.items()])
+    roots = db.select(Publication.id, kind.label("kind")).where(
+        Publication.parent_id.is_(None)).cte("publication_scopes", recursive=True)
+    return roots.union_all(db.select(Publication.id, roots.c.kind).join(
+        roots, Publication.parent_id == roots.c.id).where(db.exists().where(Page.publication_id == Publication.id)))
+
+
+def scope(pid):
+    """Return the permission type of an existing publication, failing closed."""
+    tree = scopes()
+    kind = db.session.scalar(db.select(tree.c.kind).where(tree.c.id == pid))
+    if not kind:
+        raise NotFound()
+    return kind
+
+
+def lock_hierarchy(*, changing=False):
+    """Keep ancestry stable during writes while allowing parallel content edits."""
+    if db.session.get_bind().dialect.name == "postgresql":
+        lock = "pg_advisory_xact_lock" if changing else "pg_advisory_xact_lock_shared"
+        db.session.execute(db.text(f"SELECT {lock}(48017393)"))
+
+
 def lookup(publication_id, action=None, *, lock=False):
     """Resolve the actual subtype and reject missing or ambiguous publications."""
     query = db.select(Publication).filter_by(id=publication_id)
     if lock:
+        lock_hierarchy()
         query = query.with_for_update()
     publication = db.session.scalar(query)
     if not publication:
@@ -33,7 +61,7 @@ def lookup(publication_id, action=None, *, lock=False):
         raise NotFound()
     detail = matches[0]
     if action:
-        require(detail.__tablename__, action)
+        require(scope(publication_id) if publication.parent_id else detail.__tablename__, action)
     return detail
 
 
@@ -44,6 +72,8 @@ def serialize(detail):
         if column.primary_key:
             continue
         value = getattr(detail, column.name)
+        if column.name.startswith("supplement_") and value is None:
+            continue
         result[column.name] = value.isoformat() if isinstance(value, date) else value
     if isinstance(detail, (News, TravelReport)):
         result["country_ids"] = sorted(country.id for country in detail.countries)
@@ -68,6 +98,18 @@ def apply(detail, data):
                     raise BadRequest("Time zone required")
             elif key in ("travel_start", "travel_end"):
                 value = date.fromisoformat(value)
+            elif key == "supplement_links":
+                for link in value:
+                    if not re.fullmatch(r"/de/[\w/-]+", link["path"]):
+                        raise BadRequest("Invalid supplement path")
+            elif key == "supplement_page":
+                if not re.fullmatch(r"/de/[\w/-]+", value):
+                    raise BadRequest("Invalid supplement path")
+            elif key == "supplement_pdf_id":
+                require("media", "read")
+                pdf = db.session.get(Media, value)
+                if not pdf or pdf.mime_type != "application/pdf":
+                    raise BadRequest("Invalid supplement PDF")
             elif key == "thumbnail_id":
                 require("media", "read")
                 image = db.session.get(Media, value)
@@ -78,3 +120,5 @@ def apply(detail, data):
                 if not db.session.get(model, value):
                     raise BadRequest("Unknown reference")
         setattr(detail, key, value)
+    if isinstance(detail, Revista) and detail.supplement_page and detail.supplement_pdf_id:
+        raise BadRequest("Choose either a page or a PDF")

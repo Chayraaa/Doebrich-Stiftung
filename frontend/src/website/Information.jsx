@@ -1,10 +1,10 @@
 import { useFoundation } from './foundation'
+import FoundationTopics from './FoundationTopics'
 import { PartnerCards } from './Cards'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   ArrowUpRight,
   ArrowRight,
-  GraduationCap,
   Users,
   Landmark,
   Globe2,
@@ -88,17 +88,7 @@ function Foundation() {
         in Zentralamerika, deren Familien Schulgebühren, Prüfungen oder den Weg zur Ausbildung nicht
         bezahlen können.
       </Intro>
-      <div className="topics">
-        <Topic icon={GraduationCap} title="Stipendien" to="stipendiatinnen">
-          Wer gefördert wird und wie die Auswahl vor Ort abläuft.
-        </Topic>
-        <Topic icon={Globe2} title="Partnerkirchen" to="partnerkirchen">
-          Die Gemeinden begleiten die Jugendlichen während ihrer Ausbildung.
-        </Topic>
-        <Topic icon={Users} title="Vorstand und Beirat" to="die-stiftung/gremien">
-          Wer über die Förderung entscheidet und die Stiftung ehrenamtlich trägt.
-        </Topic>
-      </div>
+      <FoundationTopics />
       <section className="info-columns">
         <div>
           <h2>Wie die Stiftung entstand</h2>

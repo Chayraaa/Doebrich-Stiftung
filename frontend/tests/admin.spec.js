@@ -134,6 +134,105 @@ test.beforeEach(async ({ page }) => {
   })
   await page.goto('/content')
 })
+test('expand and collapse editorial subpages', async ({ page }) => {
+  const child = {
+    ...data[0],
+    id: 99,
+    type: 'page',
+    details: { identifier: 'child' },
+    translations: [{ ...data[0].translations[0], title: 'Weitere Dokumentation' }],
+  }
+  await page.route('**/api/publications?**', (r) =>
+    r.fulfill({ json: { items: [{ ...data[0], children: [child] }], total: 1 } }),
+  )
+  await page.reload()
+  const toggle = page.locator('.tree-toggle')
+  await toggle.click()
+  await expect(page.getByText('Weitere Dokumentation')).toBeVisible()
+  await toggle.click()
+  await expect(page.getByText('Weitere Dokumentation')).toHaveCount(0)
+  for (const kind of ['news', 'page', 'travel_report']) {
+    const request = page.waitForRequest(
+      (req) =>
+        req.url().includes('/api/publications?') &&
+        new URL(req.url()).searchParams.get('type') === kind,
+    )
+    await page.goto('/content/' + kind)
+    expect(new URL((await request).url()).searchParams.get('hierarchy')).toBe('tree')
+    await page.locator('.tree-actions button').click()
+    await expect(page.getByText('Weitere Dokumentation')).toBeVisible()
+    await page.locator('.tree-actions button').click()
+    await expect(page.getByText('Weitere Dokumentation')).toHaveCount(0)
+  }
+})
+test('attach a standalone page to a news item from the editor', async ({ page }) => {
+  const child = {
+    id: 99,
+    type: 'page',
+    identifier: 'bilder',
+    version: 3,
+    titles: { de: 'Reisebilder' },
+    parent_id: null,
+  }
+  await page.route('**/api/editor-options?scope=hierarchy', (route) =>
+    route.fulfill({ json: { items: [child] } }),
+  )
+  await page.route('**/api/publications/99', (route) => {
+    const body = route.request().postDataJSON()
+    expect(body.version).toBe(3)
+    expect(body.parent_id).toBe(1)
+    child.parent_id = body.parent_id
+    return route.fulfill({ json: child })
+  })
+  await page.goto('/editor/1/de')
+  await page.getByRole('button', { name: 'Bestehende Seite zuordnen' }).click()
+  await page.getByRole('option', { name: /Reisebilder/ }).click()
+  await expect(page.locator('.page-children .tree-parent')).toHaveText('Reisebilder')
+  await page.getByRole('button', { name: 'Neue Unterseite' }).click()
+  await expect(page).toHaveURL(/new\/page\/de/)
+})
+test('create a news draft and start a linked child in one step', async ({ page }) => {
+  let items = []
+  await page.route('**/api/editor-options?scope=hierarchy', (r) => r.fulfill({ json: { items } }))
+  await page.route('**/api/publications', (r) => {
+    const body = r.request().postDataJSON()
+    items = [{ id: 76, type: 'news', titles: { de: body.translation.title } }]
+    return r.fulfill({ status: 201, json: { id: 76 } })
+  })
+  await page.goto('/new/news/de')
+  const button = page.getByRole('button', { name: 'Entwurf speichern und Unterseite anlegen' })
+  await expect(button).toBeDisabled()
+  await page.getByPlaceholder('Titel eingeben').fill('Schulfest')
+  await button.click()
+  await expect(page).toHaveURL(/new\/page\/de/)
+  await expect(page.getByRole('button', { name: 'Übergeordneter Inhalt' })).toContainText(
+    'Schulfest',
+  )
+})
+test('news-only editor can start a subpage but cannot detach it', async ({ page }) => {
+  const permissions = ['news.read', 'news.create', 'news.update']
+  await page.route('**/api/auth/me', (r) =>
+    r.fulfill({
+      json: {
+        id: 1,
+        username: 'test',
+        first_name: 'Anna',
+        last_name: 'Test',
+        roles: [],
+        permissions,
+      },
+    }),
+  )
+  const items = [{ id: 1, type: 'news', permission_type: 'news', titles: { de: 'Schulfest' } }]
+  await page.route('**/api/editor-options?scope=hierarchy', (r) => r.fulfill({ json: { items } }))
+  await page.goto('/editor/1/de')
+  await expect(page.getByRole('button', { name: 'Bestehende Seite zuordnen' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Neue Unterseite' }).click()
+  await expect(page.getByText('Berechtigungen von Neuigkeiten')).toBeVisible()
+  await page.getByRole('button', { name: 'Übergeordneter Inhalt' }).click()
+  await expect(page.getByRole('option', { name: 'Eigenständige Seite' })).toHaveCount(0)
+  await expect(page.getByRole('option', { name: /Schulfest/ })).toBeVisible()
+})
 test('sidebar logo has a visible size in both themes', async ({ page }) => {
   for (const theme of ['dark', 'light']) {
     await page.evaluate((value) => localStorage.setItem('theme', value), theme)
@@ -802,45 +901,67 @@ test('preview renders the unsaved article with the public layout', async ({ page
   await expect(page.locator('.tiptap')).toHaveText('Frischer Text')
 })
 
-test('select a PDF for another Revista without replacing existing supplements', async ({
-  page,
-}) => {
-  const site = {
-    version: 1,
-    id: 1,
-    statutes_path: '/de/transparenz',
-    volunteers: 'V',
-    cooperation: 'C',
-    revista_title: 'Revista',
-    revista_text: 'Magazine',
-    downloads_path: '/de/download',
-    supplements: [{ issue: 32, path: '/de/download' }],
+test('Revista details allow a PDF or a searchable internal page', async ({ page }) => {
+  const issue = {
+    ...data[0],
+    type: 'revista',
+    details: { issue_number: 32, release_year: 2026, supplement_page: '/de/download' },
   }
-  await page.route('**/api/auth/me', (r) =>
-    r.fulfill({
-      json: {
-        id: 1,
-        first_name: 'Test',
-        last_name: 'User',
-        roles: [],
-        permissions: ['site_settings.read', 'site_settings.update', 'media.read', 'media.create'],
-      },
-    }),
-  )
-  await page.route('**/api/site-settings', (r) => r.fulfill({ json: site }))
+  await page.route('**/api/publications/1', (r) => r.fulfill({ json: issue }))
+  await page.route('**/api/public/publications?**', (r) => r.fulfill({ json: { items: [] } }))
   await page.route('**/api/media?**', (r) =>
     r.fulfill({
       json: { items: [{ id: 7, original_filename: 'Test.pdf', mime_type: 'application/pdf' }] },
     }),
   )
-  await page.goto('/site-settings')
-  await page.getByText('Ausgabe hinzufügen').click()
-  await page.getByRole('spinbutton').last().fill('33')
-  await page.getByText('PDF auswählen').nth(2).click()
+  await page.goto('/editor/1/de')
+  await expect(page.locator('.editor-details a[href="/de/download"]')).toBeVisible()
+  await page.getByText('PDF auswählen').click()
   await page.getByText('Test.pdf').click()
   await expect(page.locator('a[href="/media/7"]')).toBeVisible()
-  await expect(page.getByRole('spinbutton').first()).toHaveValue('32')
-  await expect(page.getByRole('spinbutton').last()).toHaveValue('33')
+  await page.getByRole('button', { name: 'Zusatzmaterial' }).click()
+  await page.getByLabel('Seiten durchsuchen').fill('transparenz')
+  await page
+    .getByRole('option', { name: /^Transparenz/ })
+    .first()
+    .click()
+  await expect(page.locator('.editor-details a[href="/de/transparenz"]')).toBeVisible()
+  const request = page.waitForRequest(
+    (r) => r.method() === 'PATCH' && r.url().endsWith('/publications/1'),
+  )
+  await page.getByText('Version speichern', { exact: true }).click()
+  expect((await request).postDataJSON().details).toEqual({
+    ...issue.details,
+    supplement_page: '/de/transparenz',
+    supplement_pdf_id: null,
+  })
+})
+
+test('insert, edit and remove an internal editor link', async ({ page }) => {
+  await page.route('**/api/public/publications?**', (r) => r.fulfill({ json: { items: [] } }))
+  await page.getByText('Besuch in Guatemala').click()
+  await page.locator('.tiptap').click()
+  await page.getByTitle('Link', { exact: true }).click()
+  await page.getByRole('button', { name: 'Zielseite' }).click()
+  await page.getByLabel('Seiten durchsuchen').fill('Geförderte Personen')
+  await page
+    .getByRole('option', { name: /Geförderte Personen/ })
+    .first()
+    .click()
+  await page.getByText('Link übernehmen').click()
+  const link = page.locator('.tiptap a')
+  await expect(link).toHaveAttribute('href', '/de/profile')
+  await expect(link).toHaveText('Geförderte Personen')
+  await link.click()
+  await page.getByTitle('Link', { exact: true }).click()
+  await page.getByText('Externer Link').click()
+  await page.getByLabel('Adresse', { exact: true }).fill('https://example.org')
+  await page.getByText('Link übernehmen').click()
+  await expect(link).toHaveAttribute('href', 'https://example.org')
+  await link.click()
+  await page.getByTitle('Link', { exact: true }).click()
+  await page.getByText('Link entfernen').click()
+  await expect(link).toHaveCount(0)
 })
 
 test('gallery preserves image order and splits into individual blocks', async ({ page }) => {

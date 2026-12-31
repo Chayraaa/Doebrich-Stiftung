@@ -1,3 +1,4 @@
+import eventReports from './eventReports.json'
 import managedPages from './managedPages.json'
 export const managedPage = (path) => managedPages.includes(path)
 export const types = {
@@ -110,4 +111,119 @@ export function eventGroup(item) {
   if (!start) return 'Veranstaltungen'
   if (Date.parse(item.details.end_date || start) >= Date.now()) return 'Bevorstehend und laufend'
   return new Date(start).toLocaleDateString('de-DE', { year: 'numeric', timeZone: 'Europe/Berlin' })
+}
+
+export const info = {
+  'die-stiftung': 'Die Stiftung',
+  stipendiatinnen: 'Stipendien',
+  partnerkirchen: 'Partnerkirchen',
+  spenden: 'Spenden',
+  transparenz: 'Transparenz',
+  'die-stiftung/gremien': 'Vorstand und Beirat',
+}
+export const titles = {
+  ...info,
+  aktuelles: 'Aktuelles',
+  veroeffentlichungen: 'Veröffentlichungen',
+  suche: 'Suche',
+  'datenschutz/sitemap': 'Sitemap',
+  profile: 'Geförderte Personen',
+  kirchen: 'Kirchen vor Ort',
+  seiten: 'Weitere Seiten',
+  'die-stiftung/stiftungsleben': 'Stiftungsleben',
+  download: 'Downloads',
+  'datenschutz/kontakt': 'Kontakt',
+}
+
+export function supplementPath(details) {
+  return details.supplement_pdf_id
+    ? '/media/' + details.supplement_pdf_id
+    : details.supplement_page || ''
+}
+
+const normalize = (value) =>
+  value
+    .toLocaleLowerCase('de')
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .replace(/ß/g, 'ss')
+    .trim()
+const aliases = {
+  publikationen: 'veroeffentlichungen',
+  'die-stiftung/praeambel': 'die-stiftung',
+  'die-stiftung/rechtsform': 'die-stiftung',
+  'die-stiftung/stiftungszweck': 'die-stiftung',
+  veranstaltungen: 'aktuelles?art=event',
+}
+export const library = {
+  'die-stiftung/jahresberichte': 'yearly_report',
+  'partnerkirchen/reiseberichte': 'travel_report',
+  revista: 'revista',
+  veroeffentlichungen: '',
+}
+export function legacyTarget(path, archive, live) {
+  if (Object.hasOwn(eventReports, path)) {
+    const match = live.find(
+      (item) =>
+        item.type === 'event' &&
+        item.details?.start_date &&
+        new Date(item.details.start_date).toLocaleDateString('sv-SE', {
+          timeZone: 'Europe/Berlin',
+        }) === eventReports[path],
+    )
+    return match?.path || 'aktuelles?art=event'
+  }
+  if (Object.hasOwn(aliases, path)) return aliases[path]
+  const parts = path.split('/')
+  const title = archive[path]?.title || ''
+  if (path.startsWith('stipendiatinnen/') && parts.length < 5) {
+    const country = parts[2]
+      ?.replace(/^aus-/, '')
+      .split('-')
+      .map((x) => x.charAt(0).toUpperCase() + x.slice(1))
+      .join(' ')
+    const profile =
+      parts[3] &&
+      live.find(
+        (p) =>
+          p.type === 'scholarship_profile' &&
+          normalize(p.title) === normalize(title.replace('*', '') + ' (' + country + ')'),
+      )
+    return (
+      profile?.path ||
+      'profile?art=' +
+        (parts[1].startsWith('ehemalige') ? 'former' : 'current') +
+        (country ? '&land=' + encodeURIComponent(country) : '')
+    )
+  }
+  if (path.startsWith('partnerkirchen/') && !['reiseberichte', 'cilca-gesamt'].includes(parts[1])) {
+    const code = churches[countries.map((n) => n.toLowerCase().replace(' ', '-')).indexOf(parts[1])]
+    return (
+      live.find((p) => p.type === 'church_information' && p.title.includes('(' + code + ')'))
+        ?.path || 'partnerkirchen'
+    )
+  }
+  if (
+    path.startsWith('die-stiftung/jahresberichte/') ||
+    path.startsWith('partnerkirchen/reiseberichte/')
+  ) {
+    const section = parts.slice(0, 2).join('/')
+    return (
+      live.find((p) => p.type === library[section] && String(p.year) === path.slice(-4))?.path ||
+      section
+    )
+  }
+  if (path.startsWith('revista/') && parts.length <= 3) {
+    const year = title.match(/20\d{2}/)?.[0]
+    if (!year || parts.length === 2) return 'revista'
+    const winter = /dezember|diciembre/i.test(title)
+    return (
+      live.find(
+        (p) =>
+          p.type === 'revista' && String(p.year) === year && /dezember/i.test(p.title) === winter,
+      )?.path || 'revista'
+    )
+  }
+  if (path.startsWith('aktuelles/'))
+    return live.find((p) => normalize(p.title) === normalize(title))?.path || 'aktuelles'
 }

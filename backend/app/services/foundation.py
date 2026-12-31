@@ -61,12 +61,6 @@ def validate_settings(row):
 def release_resources(kind, row):
     """Release selected PDFs and revoke removed references in the settings transaction."""
     paths = {c.name: getattr(row, c.name) for c in row.__table__.columns if c.name.endswith("_path")}
-    if isinstance(row, SiteSettings):
-        for entry in row.supplements:
-            key = str(entry["issue"])
-            if key in paths:
-                abort(400, "invalid_issue")
-            paths[key] = entry["path"]
     selected = set()
     for key, path in paths.items():
         if key == "pdf_path" and (not path or re.fullmatch(r"/archiv/[\w-]+\.pdf", path)):

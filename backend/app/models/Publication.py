@@ -31,6 +31,8 @@ class Publication(db.Model):
     __tablename__ = "publication"
 
     id = db.Column(db.Integer, primary_key=True)
+    parent_id = db.Column(db.Integer, db.ForeignKey("publication.id", ondelete="SET NULL"), index=True)
+    sort_order = db.Column(db.Integer, nullable=False, server_default="0")
     author_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
     version = db.Column(db.Integer, nullable=False, server_default="1")
     status = db.Column(

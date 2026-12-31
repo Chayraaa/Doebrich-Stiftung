@@ -1,3 +1,4 @@
+import LinkDialog from './LinkDialog'
 import GalleryBlock, { GalleryDialog } from './GalleryBlock'
 import { MediaPicker } from './MediaPicker'
 import { useFileDrop, uploadBatch } from './mediaUpload'
@@ -143,17 +144,6 @@ function Tools({ editor, user }) {
     }),
   })
   const ask = useAsk()
-  async function link() {
-    const href = await ask(t('Link (leer zum Entfernen)', 'Link (leave empty to remove)'), {
-      title: 'Link',
-      input: editor.getAttributes('link').href || 'https://',
-      pattern: '(https?://|mailto:|tel:).+',
-    })
-    if (href === null) return
-    const c = editor.chain().focus().extendMarkRange('link')
-    if (!href) c.unsetLink().run()
-    else if (/^(https?:\/\/|mailto:|tel:)/i.test(href)) c.setLink({ href }).run()
-  }
   const tools = [
     [Undo, t('Rückgängig', 'Undo'), 'undo'],
     [Redo, t('Wiederholen', 'Redo'), 'redo'],
@@ -162,7 +152,7 @@ function Tools({ editor, user }) {
     [Underline, t('Unterstreichen', 'Underline'), 'toggleUnderline', 'underline'],
     [Strikethrough, t('Durchstreichen', 'Strike'), 'toggleStrike', 'strike'],
     [Highlighter, t('Markieren', 'Highlight'), 'toggleHighlight', 'highlight'],
-    [Link, 'Link', link, 'link'],
+    [Link, 'Link', () => show('link'), 'link'],
     [List, t('Liste', 'List'), 'toggleBulletList', 'bulletList'],
     [ListOrdered, t('Nummerierung', 'Ordered list'), 'toggleOrderedList', 'orderedList'],
     [Quote, t('Zitat', 'Quote'), 'toggleBlockquote', 'blockquote'],
@@ -228,7 +218,9 @@ function Tools({ editor, user }) {
           </button>
         ))}
       <AnimatePresence>
-        {media === 'gallery' ? (
+        {media === 'link' ? (
+          <LinkDialog editor={editor} close={() => show(false)} />
+        ) : media === 'gallery' ? (
           <GalleryDialog
             user={user}
             close={() => show(false)}

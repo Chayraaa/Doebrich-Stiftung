@@ -80,8 +80,12 @@ export function filterFields({ kind, readable, langs, user, options, users }, f)
   }
   if (type === 'revista') input('issues', t('Ausgabennummer', 'Issue number'), 'numbers')
   if (type === 'page') {
+    choice('hierarchy', t('Zuordnung', 'Hierarchy'), [
+      ['roots', t('Eigenständige Seiten', 'Standalone pages')],
+      ['children', t('Unterseiten', 'Subpages')],
+    ])
     input('path', t('Pfad enthält', 'Path contains'))
-    input('section', t('Übergeordneter Bereich', 'Parent section'))
+    input('section', t('Pfadbereich', 'Path section'))
   }
   if (['travel_report', 'scholarship_profile'].includes(type)) {
     group(
@@ -147,7 +151,14 @@ export function catalogQuery(
   { search, status, sort, page, size },
 ) {
   const { range, from, to, kinds, ...args } = filters
-  const query = new URLSearchParams({ ...args, limit: size, offset: page * size, sort })
+  const query = new URLSearchParams({
+    ...args,
+    limit: size,
+    offset: page * size,
+    sort,
+  })
+  if (!search.trim() && !status && Object.keys(filters).every((key) => key === 'kinds'))
+    query.set('hierarchy', 'tree')
   if (kind) query.set('type', kind)
   if (kinds || sort.replace('-', '') === 'type') {
     const selection = kinds ? split(kinds) : readable

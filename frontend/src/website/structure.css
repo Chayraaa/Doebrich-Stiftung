@@ -613,3 +613,52 @@
 .ledger .subtotal dd {
   font-weight: inherit;
 }
+
+.foundation-topics a > div {
+  background: #fae8e9;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.foundation-topics a:nth-child(2) > div {
+  background: #dff2ef;
+}
+.foundation-topics a:nth-child(3) > div {
+  background: #fcf0d7;
+}
+.foundation-topics a > div svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.foundation-topics h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 18px 0 6px;
+}
+.foundation-topics h3 svg {
+  color: var(--wine);
+  flex: none;
+  width: 20px;
+}
+.foundation-topics p {
+  color: #56505a;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .foundation-topics svg {
+    transition: transform 0.24s ease;
+  }
+  .foundation-topics a:hover div svg {
+    transform: scale(1.045);
+  }
+  .foundation-topics a:hover h3 svg {
+    transform: translateX(3px);
+  }
+}
+@media (max-width: 760px) {
+  .foundation-topics {
+    gap: 28px;
+  }
+}

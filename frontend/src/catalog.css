@@ -285,3 +285,69 @@
     background: var(--wash);
   }
 }
+
+.tree-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin: 8px 0;
+}
+.tree-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.tree-label {
+  min-width: 0;
+  flex: 1;
+}
+.tree-branch {
+  width: 16px;
+  height: 22px;
+  flex: none;
+  margin-top: -22px;
+  border-left: 2px solid var(--border);
+  border-bottom: 2px solid var(--border);
+  border-bottom-left-radius: 7px;
+}
+.catalog tbody td button.tree-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  width: auto;
+  padding: 6px 9px;
+  margin-left: 6px;
+  border-radius: 9px;
+  background: var(--wash);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+.tree-toggle svg {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.16s ease;
+}
+.tree-toggle[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+
+.catalog td button.tree-parent,
+.page-children .tree-parent {
+  color: var(--primary);
+  font-size: 0.85rem;
+  text-align: left;
+  padding: 4px 12px;
+  overflow-wrap: anywhere;
+}
+.page-children {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  border-top: 1px solid var(--border);
+  padding-top: 1rem;
+}
+.page-children > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}

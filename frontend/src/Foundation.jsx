@@ -1,4 +1,4 @@
-import { WebsiteResource, Supplements } from './WebsiteResource'
+import { WebsiteResource } from './WebsiteResource'
 import { useState } from 'react'
 import { AnimatePresence } from 'motion/react'
 import { Plus, ChevronRight } from 'lucide-react'
@@ -69,7 +69,6 @@ const sections = () => ({
       {
         revista_title: t('Name der Zeitschrift', 'Magazine name'),
         revista_text: t('Erscheinungsweise und Inhalt', 'Frequency and content'),
-        supplements: 'Revista',
         downloads_path: t('Downloads', 'Downloads'),
       },
     ],
@@ -295,17 +294,6 @@ function Form({ user, row, kind, allow, source, bodies, close, dirty, setDirty }
   const warning = report && difference ? t('Differenz', 'Difference') + ' ' + euro(difference) : ''
   function save(action) {
     run(async () => {
-      if (
-        values.supplements &&
-        (values.supplements.some((s) => !s.path) ||
-          new Set(values.supplements.map((s) => s.issue)).size !== values.supplements.length)
-      )
-        throw Error(
-          t(
-            'Pro Ausgabe genau eine Seite oder ein PDF auswählen.',
-            'Choose one page or PDF per issue.',
-          ),
-        )
       const confirm = {
         delete: t('Eintrag endgültig löschen?', 'Delete permanently?'),
         publish:
@@ -399,15 +387,6 @@ function Form({ user, row, kind, allow, source, bodies, close, dirty, setDirty }
         >
           <legend className="px-2 font-semibold">{heading}</legend>
           {Object.entries(fields).map(([key, label]) => {
-            if (key === 'supplements')
-              return (
-                <Supplements
-                  key={key}
-                  user={user}
-                  entries={values.supplements || []}
-                  onChange={(v) => update(key, v)}
-                />
-              )
             if (key.endsWith('_path'))
               return (
                 <WebsiteResource

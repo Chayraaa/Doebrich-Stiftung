@@ -107,7 +107,6 @@ class SiteSettings(db.Model):
     cooperation = db.Column(db.String(2000), nullable=False)
     revista_title = db.Column(db.String(160), nullable=False)
     revista_text = db.Column(db.String(2000), nullable=False)
-    supplements = db.Column(db.JSON, nullable=False)
     downloads_path = db.Column(db.String(2000), nullable=False)
 
 

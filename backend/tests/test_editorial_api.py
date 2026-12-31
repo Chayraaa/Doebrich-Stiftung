@@ -211,3 +211,124 @@ def test_preferred_language_falls_back_per_publication(editor):
     assert editor.get(PUBLIC + "/1" + query).json["items"][0]["language_code"] == "es"
     assert editor.get(PUBLIC + "/2" + query).json["items"][0]["language_code"] == "de"
     assert len(editor.get(PUBLIC + "?language=es").json["items"]) == 1
+
+
+def test_revista_supplement_follows_release(editor):
+    from app.models import Media, User
+    from app.services.publications.workflow import public_media
+
+    with editor.application.app_context():
+        pdf = Media(uploader=db.session.scalar(db.select(User)), object_key="extra.pdf",
+                    original_filename="extra.pdf", mime_type="application/pdf", size=125)
+        db.session.add(pdf)
+        db.session.commit()
+        mid = pdf.id
+    path = create(editor, "revista", dict(issue_number=32, release_year=2026, supplement_pdf_id=mid))
+    with editor.application.app_context():
+        assert not public_media(mid)
+    release = dict(version=1, translation_version=1, language_code="de")
+    assert editor.post(path + "/publish", json=release).status_code == 200
+    def update(**fields):
+        return editor.patch(path, json=dict(type="revista", version=2, details=fields))
+    assert update(supplement_page="https://example.org", supplement_pdf_id=None).status_code == 400
+    assert update(supplement_page="/de/download").status_code == 400
+    links = [dict(title="Fotos", path="/de/fotos"), dict(title="Reise", path="/de/reise")]
+    assert update(supplement_links=[dict(title="Bad", path="//example.org")]).status_code == 400
+    assert update(supplement_pdf_id=None, supplement_page="/de/download", supplement_links=links).status_code == 200
+    assert editor.get(PUBLIC).json["items"][0]["details"]["supplement_pdf_id"] == mid
+    with editor.application.app_context():
+        assert public_media(mid)
+    assert editor.post(path + "/publish", json=dict(release, version=3, translation_version=2)).status_code == 200
+    assert editor.get(PUBLIC).json["items"][0]["details"]["supplement_links"] == links
+    assert editor.get(PUBLIC).json["items"][0]["details"]["supplement_page"] == "/de/download"
+    with editor.application.app_context():
+        assert not public_media(mid)
+
+
+def test_page_hierarchy(editor):
+    root = create(editor, "page", {"identifier": "top"})
+    parent = editor.get(root).json["id"]
+    payload = dict(type="page", parent_id=parent, details={"identifier": "child"}, translation=DE)
+    result = editor.post(ROOT, json=payload)
+    assert result.status_code == 201, result.json
+    child = result.json["id"]
+    tree = editor.get(ROOT + "?hierarchy=tree&limit=1").json
+    assert tree["total"] == 1
+    assert tree["items"][0]["children"][0]["id"] == child
+    assert editor.get(ROOT + "?hierarchy=children").json["total"] == 1
+    assert len(editor.get("/api/editor-options?scope=hierarchy").json["items"]) == 2
+    for target in (parent, child):
+        assert editor.patch(root, json=dict(type="page", version=1, parent_id=target,
+                                            details={"identifier": "top"})).status_code == 400
+    assert editor.delete(root).status_code == 204
+    assert editor.get(ROOT + "/" + str(child)).json["parent_id"] is None
+
+
+def test_category_tree_respects_parent_and_child_permissions(editor):
+    root = create(editor)
+    parent = editor.get(root).json["id"]
+    payload = dict(type="page", parent_id=parent, details={"identifier": "notes"}, translation=DE)
+    child = editor.post(ROOT, json=payload).json["id"]
+    payload.update(parent_id=child, details={"identifier": "photos"})
+    grandchild = editor.post(ROOT, json=payload).json["id"]
+
+    def tree(kind):
+        result = editor.get(ROOT + "?hierarchy=tree&type=" + kind)
+        assert result.status_code == 200
+        assert result.json["total"] == 1
+        return result.json["items"][0]
+
+    for kind in ("news", "page"):
+        row = tree(kind)
+        assert row["id"] == parent
+        assert row["children"][0]["id"] == child
+        assert row["children"][0]["children"][0]["id"] == grandchild
+    with editor.application.app_context():
+        role = db.session.scalar(db.select(Role).filter_by(name="admin"))
+        role.permissions = ["news.read"]
+        db.session.commit()
+    assert tree("news")["children"][0]["permission_type"] == "news"
+    assert editor.get(f"{ROOT}/{grandchild}").status_code == 200
+    assert editor.get(ROOT + "?type=page").json["total"] == 2
+    with editor.application.app_context():
+        role = db.session.scalar(db.select(Role).filter_by(name="admin"))
+        role.permissions = ["page.read"]
+        db.session.commit()
+    assert editor.get(ROOT + "?hierarchy=tree&type=page").json["total"] == 0
+    assert editor.get(f"{ROOT}/{grandchild}").status_code == 403
+    assert editor.get("/api/editor-options?scope=hierarchy").json["items"] == []
+
+
+def test_news_permissions_apply_to_child_actions_only(editor):
+    root = create(editor)
+    standalone = create(editor, "page", {"identifier": "independent"})
+    parent = editor.get(root).json["id"]
+    other = editor.get(standalone).json["id"]
+
+    def grant(*actions):
+        with editor.application.app_context():
+            role = db.session.scalar(db.select(Role).filter_by(name="admin"))
+            role.permissions = ["news." + a for a in actions]
+            db.session.commit()
+
+    grant("read", "create", "update")
+    data = dict(type="page", details={"identifier": "extra"}, translation=DE)
+    assert editor.post(ROOT, json=data).status_code == 403
+    assert editor.post(ROOT, json=dict(data, parent_id=other)).status_code == 403
+    response = editor.post(ROOT, json=dict(data, parent_id=parent))
+    assert response.status_code == 201
+    assert response.json["permission_type"] == "news"
+    child = ROOT + "/" + str(response.json["id"])
+    patch = dict(type="page", details=data["details"], version=1)
+    assert editor.patch(standalone, json=dict(patch, parent_id=parent)).status_code == 403
+    assert editor.patch(child, json=dict(patch, parent_id=None)).status_code == 403
+    assert editor.patch(child, json=dict(patch, parent_id=other)).status_code == 403
+    assert editor.patch(child, json=patch).status_code == 200
+    assert editor.get(child + "/translations/de/revisions").status_code == 200
+    release = dict(version=2, translation_version=1, language_code="de")
+    assert editor.post(child + "/publish", json=release).status_code == 403
+    assert editor.delete(child).status_code == 403
+    grant("read", "publish")
+    assert editor.patch(child, json=dict(patch, version=2)).status_code == 403
+    assert editor.post(child + "/publish", json=release).status_code == 200
+    assert editor.get(standalone).status_code == 403

@@ -92,6 +92,20 @@
   object-fit: contain;
   object-position: center;
 }
+.partner-tiles article {
+  position: relative;
+  isolation: isolate;
+}
+.partner-tiles h3 a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+}
+.partner-tiles .partner-link {
+  position: relative;
+  z-index: 1;
+}
 .partner-tiles h3 {
   margin-block: 6px 14px;
 }

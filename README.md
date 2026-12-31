@@ -637,6 +637,8 @@ erDiagram
     }
     publication {
         integer id PK
+        integer parent_id FK "nullable"
+        integer sort_order
         integer author_id FK
         integer version
         varchar(9) status
@@ -673,6 +675,9 @@ erDiagram
     revista {
         integer publication_id PK, FK
         integer issue_number UK
+        json supplement_links "nullable"
+        varchar(2000) supplement_page "nullable"
+        integer supplement_pdf_id FK "nullable"
         integer release_year
     }
     role {
@@ -712,7 +717,6 @@ erDiagram
         varchar(2000) cooperation
         varchar(160) revista_title
         varchar(2000) revista_text
-        json supplements
         varchar(2000) downloads_path
     }
     translation_media {
@@ -812,6 +816,7 @@ erDiagram
     publication ||--o| page : "publication_id"
     user ||..o{ publication : "author_id"
     user |o..o{ publication : "editor_id"
+    publication |o..o{ publication : "parent_id"
     user ||..o{ publication_revision : "author_id"
     publication_translation ||..o{ publication_revision : "translation_id"
     language ||..o{ publication_translation : "language_code"
@@ -820,6 +825,7 @@ erDiagram
     media ||--o{ revision_media : "media_id"
     publication_revision ||--o{ revision_media : "revision_id"
     publication ||--o| revista : "publication_id"
+    media |o..o{ revista : "supplement_pdf_id"
     role |o..o{ roles_users : "role_id"
     user |o..o{ roles_users : "user_id"
     church |o..o{ scholarship_profile : "church_id"
@@ -998,7 +1004,9 @@ Die gleichnamigen API-Pfade unter `/api` erwarten bei Änderungen die aktuelle `
 
 Die API verwendet GET und PUT unter `/api` plus Adminpfad. Änderungen sind direkt öffentlich. Die Leserechte regeln den Zugang zur Verwaltung. Die öffentliche API liefert die Angaben ohne interne IDs und Versionen.
 
-Für Spendenportale sind HTTPS-Adressen der jeweiligen Anbieter vorgesehen. Leere URLs blenden die Links aus. Für Satzung, Vergabeordnung, Downloads und Zusatzmaterial kann eine öffentliche Seite oder eine PDF ausgewählt werden. Pro Revista-Ausgabe ist ein Ziel möglich. Eine Seite kann mehrere Dateien enthalten. Das Infoblatt für Daueraufträge ist eine PDF.
+Unterseiten werden über die Details einer Seite oder direkt am übergeordneten Inhalt organisiert. Nur Seiten können untergeordnet werden. Unterseiten erben auf jeder Ebene die Rechte des obersten Publikationstyps. Beispielsweise gelten für Unterseiten einer Neuigkeit die einzelnen Rechte `news.read`, `news.create`, `news.update`, `news.publish` und `news.delete`. Eigenständige Seiten und deren Unterseiten verwenden `page.*`. Verschieben erfordert Lese- und Bearbeitungsrechte in beiden Bereichen, bei einem Typwechsel zusätzlich das Erstellrecht im Ziel. Die Hierarchie beeinflusst weder Pfade noch Freigaben oder öffentliche Links. Beim Löschen des übergeordneten Inhalts werden direkte Unterseiten eigenständig. Die Gesamtübersicht und die einzelnen Kategorien gruppieren Unterseiten unter ihren Hauptinhalten. In „Seiten“ erscheinen lesbare übergeordnete Inhalte als Kontext. Die Seitennavigation zählt die obersten Zeilen. Suche, Status und Detailfilter zeigen einzelne Treffer.
+
+Für Spendenportale sind HTTPS-Adressen der jeweiligen Anbieter vorgesehen. Leere URLs blenden die Links aus. Für Satzung, Vergabeordnung, Downloads und Zusatzmaterial kann eine öffentliche Seite oder eine PDF ausgewählt werden. Im Revista-Editor werden unter „Details“ pro Ausgabe ein Hauptziel und optional weitere Seiten für alle Sprachen ausgewählt. Die Zuordnung wird je Sprachfassung mit der nächsten Veröffentlichung sichtbar. Im Texteditor durchsucht der Linkdialog interne Seiten und veröffentlichte Beiträge nach Titel und Pfad. Eine Seite kann mehrere Dateien enthalten. Das Infoblatt für Daueraufträge ist eine PDF.
 
 - `/de/…` führt zu einer deutschen Seite, darunter importierte Seiten unter `frontend/public/stiftungsarchiv`.
 - `/archiv/…` führt zu einer statischen Datei in `frontend/public/archiv`. Die alte Datei bleibt auch nach dem Austausch über ihre Archiv-URL erreichbar.

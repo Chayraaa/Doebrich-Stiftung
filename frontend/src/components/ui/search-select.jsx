@@ -17,6 +17,7 @@ export function SearchSelect({
   empty,
   required,
   container,
+  showPath = false,
 }) {
   const [open, setOpen] = useState(false)
   const [query, search] = useState('')
@@ -24,8 +25,8 @@ export function SearchSelect({
   const list = useId()
   const selected = options.find(([id]) => id === value)
   const words = normalize(query).split(/\s+/)
-  const matches = options.filter(([, name]) => {
-    const text = normalize(name)
+  const matches = options.filter(([id, name]) => {
+    const text = normalize(showPath ? name + ' ' + id : name)
     return words.every((word) => text.includes(word))
   })
   const active = matches[index]
@@ -101,7 +102,9 @@ export function SearchSelect({
                 }
                 if (['ArrowDown', 'ArrowUp'].includes(e.key) && matches.length) {
                   e.preventDefault()
-                  focus((index + (e.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length)
+                  focus(
+                    (index + (e.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length,
+                  )
                 }
               }}
             />
@@ -125,7 +128,10 @@ export function SearchSelect({
                 onMouseMove={() => focus(i)}
                 onClick={() => choose(id)}
               >
-                {text}
+                <span>
+                  {text}
+                  {showPath && <small className="block break-all">{id}</small>}
+                </span>
                 {id === value && <Check />}
               </div>
             ))}

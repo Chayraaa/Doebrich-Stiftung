@@ -2,7 +2,7 @@ import { Select } from '@/components/ui/select'
 import { Cards } from './Cards'
 import { useFoundation } from './foundation'
 import { useSearchParams } from 'react-router-dom'
-import { ArrowUpRight, Search } from 'lucide-react'
+import { ArrowUpRight, ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import { types, places, eventGroup } from './catalog'
 import { RevistaIntro } from './Information'
 
@@ -71,9 +71,10 @@ export default function Collection({ items, mode, initial }) {
           : 1
     })
   }
-  const max = Math.ceil(filtered.length / 12)
+  const pageSize = profile ? 36 : 12
+  const max = Math.ceil(filtered.length / pageSize)
   const page = Math.max(1, Math.min(max, parseInt(params.get('seite'), 10) || 1))
-  const visible = filtered.slice((page - 1) * 12, page * 12)
+  const visible = filtered.slice((page - 1) * pageSize, page * pageSize)
   return (
     <>
       <div className="collection-bar">
@@ -122,26 +123,23 @@ export default function Collection({ items, mode, initial }) {
       </p>
       <Cards items={visible} mode={mode} filter={filter} first={page === 1} />
       {max > 1 && (
-        <div className="web-pages">
+        <nav className="web-pages" aria-label="Seitennavigation">
           <button disabled={page <= 1} onClick={() => update('seite', page - 1)}>
-            Zurück
+            <ChevronLeft aria-hidden="true" /> Zurück
           </button>
-          Seite {page} von {max}
+          <span aria-live="polite">
+            Seite {page} von {max}
+          </span>
           <button disabled={page >= max} onClick={() => update('seite', page + 1)}>
-            Weiter
+            Weiter <ChevronRight aria-hidden="true" />
           </button>
-        </div>
+        </nav>
       )}
       {library && (
         <div className="info-links">
           <a href={site?.downloads_path || '/de/download'}>
             Flyer und weitere Downloads <ArrowUpRight />
           </a>
-          {site?.supplements?.map((s) => (
-            <a key={s.issue} href={s.path}>
-              Ergänzende Dokumente zur Revista {s.issue} <ArrowUpRight />
-            </a>
-          ))}
         </div>
       )}
     </>

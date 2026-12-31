@@ -531,3 +531,12 @@ details[open] > summary::before {
     animation: choice-in 0.14s ease-in reverse;
   }
 }
+
+.resource-field .choice-trigger {max-width:100%;width:100%;min-width:0}
+.resource-field .choice-trigger>span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.searchable-menu .choice-item span {min-width:0;white-space:normal;overflow-wrap:anywhere}
+.searchable-menu .choice-item small {font-size:12px;font-weight:400;color:var(--muted)}
+
+.editor-details .fields,.resource-field {min-width:0;grid-template-columns:minmax(0,1fr)}
+.editor-details .resource-field {grid-column:1/-1}
+.editor-details .resource-field .choice-trigger>span {white-space:normal;overflow-wrap:anywhere;text-align:left}

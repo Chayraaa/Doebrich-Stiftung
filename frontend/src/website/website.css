@@ -110,8 +110,7 @@
   opacity: 1;
 }
 .web-menu a:hover,
-.web-list a:hover,
-.web-pubs a:hover {
+.web-list a:hover {
   background: var(--pale);
 }
 .web-actions {
@@ -340,15 +339,96 @@
   margin: 20px 0;
 }
 .web-pubs a {
-  padding: 28px;
-  border: 1px solid var(--line);
+  min-width: 0;
   border-radius: 16px;
 }
-.web-pubs a > svg {
-  width: 30px;
-  height: 30px;
+.web-pubs h3 {
+  margin-top: 18px;
+  gap: 8px;
+}
+.web-pubs h3 svg {
   color: var(--wine);
-  margin-bottom: 25px;
+  transition: translate 0.2s;
+}
+.web-pubs a:hover h3 svg {
+  translate: 4px;
+}
+.pub-art {
+  aspect-ratio: 1.94;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  container-type: inline-size;
+  background: #f6e5ec;
+  color: var(--wine);
+}
+.pub-art.revista > * {
+  position: absolute;
+  width: 40%;
+  top: 12%;
+  rotate: -5deg;
+  box-shadow: 0 3px 14px #48203138;
+  transition: translate 0.25s ease;
+}
+.pub-art.revista > :first-child {
+  z-index: 2;
+}
+.pub-art.revista > :nth-child(2) {
+  translate: 45% 12%;
+  rotate: 12deg;
+  z-index: 1;
+}
+.pub-art.revista > :nth-child(3) {
+  translate: -45% 15%;
+  rotate: -18deg;
+}
+.pub-art.revista > svg {
+  height: 70%;
+  box-shadow: none;
+}
+.pub-art.yearly_report {
+  background: linear-gradient(120deg, #07585b, #147a75);
+  color: white;
+}
+.pub-art.yearly_report svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: #b7eedc;
+  opacity: 0.34;
+}
+.pub-art b {
+  font-size: 23cqi;
+  letter-spacing: -0.06em;
+  font-weight: 620;
+  position: relative;
+}
+.pub-art.travel_report .archive-trip {
+  transform: scale(1.15);
+}
+.pub-art.travel_report img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: scale 0.35s;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .web-pubs a:hover .revista > :first-child {
+    translate: 0 -6%;
+  }
+  .web-pubs a:hover .travel_report img {
+    scale: 1.04;
+  }
+}
+@media (max-width: 540px) {
+  .web-section-title:has(+ .web-pubs) {
+    flex-wrap: wrap;
+  }
 }
 .web-pubs span {
   display: block;
@@ -471,7 +551,46 @@
   flex-wrap: wrap;
 }
 .web-pages {
-  justify-content: space-between;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: clamp(8px, 3vw, 36px);
+  padding-block: clamp(24px, 3vw, 40px);
+  margin: 0;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.web-pages button {
+  flex: none;
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 112px;
+}
+.web-pages button svg {
+  width: 16px;
+  height: 16px;
+}
+.web-pages button:enabled {
+  background: var(--pale);
+  color: var(--wine);
+}
+.web-pages button:enabled:hover {
+  background: var(--wine);
+  color: white;
+}
+@media (max-width: 460px) {
+  .web-pages {
+    font-size: 13px;
+  }
+  .website .web-pages button {
+    min-width: 0;
+    padding: 8px;
+    gap: 2px;
+  }
 }
 .web-pages button,
 .web-filters button {
@@ -531,14 +650,14 @@
   margin: 1em auto;
 }
 .web-file {
-  container-type:inline-size;
+  container-type: inline-size;
 }
 .web-prose .web-file iframe {
-  display:block;
+  display: block;
   width: 100%;
-  height:min(84dvh,calc(141.42cqw + 56px));
-  max-height:90dvh;
-  min-width:0;
+  height: min(84dvh, calc(141.42cqw + 56px));
+  max-height: 90dvh;
+  min-width: 0;
   border: 1px solid var(--line);
 }
 .web-prose blockquote {
@@ -835,20 +954,20 @@ dialog.web-gallery {
   background: #161016bd;
 }
 dialog.web-gallery > img {
-  display:block;
-  min-height:0;
-  min-width:0;
+  display: block;
+  min-height: 0;
+  min-width: 0;
   margin: auto;
-  width:auto;
-  height:auto;
+  width: auto;
+  height: auto;
   max-height: calc(94dvh - 74px);
   max-width: calc(94vw - 20px);
   border-radius: 12px;
   object-fit: contain;
 }
 .web-gallery > div {
-  flex-shrink:0;
-  white-space:nowrap;
+  flex-shrink: 0;
+  white-space: nowrap;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -872,7 +991,9 @@ body:has(.web-gallery[open]) {
   grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
   gap: 12px;
 }
-.page-album > a { min-width: 0; }
+.page-album > a {
+  min-width: 0;
+}
 .page-album a[data-photo] img {
   width: 100%;
   aspect-ratio: 4 / 3;
@@ -889,7 +1010,9 @@ body:has(.web-gallery[open]) {
   font-weight: 600;
   min-height: 40px;
 }
-.web-language > button svg { width: 15px; }
+.web-language > button svg {
+  width: 15px;
+}
 .language-menu {
   position: absolute;
   right: 0;
@@ -900,37 +1023,53 @@ body:has(.web-gallery[open]) {
   box-shadow: 0 12px 38px #25142017;
   width: min(250px, 85vw);
   border-radius: 16px;
-  animation: web-pop .16s ease-out;
+  animation: web-pop 0.16s ease-out;
   max-height: 72dvh;
   overflow: auto;
   z-index: 8;
 }
-.language-menu strong, .language-menu small {
+.language-menu strong,
+.language-menu small {
   display: block;
   padding: 6px 10px;
   font-size: 13px;
 }
-.language-menu small { color:#67636b; }
-.language-menu button {
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  text-align:left;
-  padding: 9px 10px;
-  border-radius:9px;
-  width:100%;
-  font-size:15px;
+.language-menu small {
+  color: #67636b;
 }
-.language-menu button:hover, .language-menu button[aria-pressed=true] {
-  background:#faeef5;
-  color:var(--wine);
+.language-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  padding: 9px 10px;
+  border-radius: 9px;
+  width: 100%;
+  font-size: 15px;
+}
+.language-menu button:hover,
+.language-menu button[aria-pressed='true'] {
+  background: #faeef5;
+  color: var(--wine);
 }
 @media (max-width: 1150px) {
-  .web-language { position:static; }
-  .language-menu { top:90%; }
+  .web-language {
+    position: static;
+  }
+  .language-menu {
+    top: 90%;
+  }
 }
 @media (max-width: 680px) {
-  .web-top .web-logo { flex:0 1 43vw; min-width:0; }
-  .web-top .web-actions { gap:8px; flex:none; }
-  .web-top .web-language > button svg { display:none; }
+  .web-top .web-logo {
+    flex: 0 1 43vw;
+    min-width: 0;
+  }
+  .web-top .web-actions {
+    gap: 8px;
+    flex: none;
+  }
+  .web-top .web-language > button svg {
+    display: none;
+  }
 }

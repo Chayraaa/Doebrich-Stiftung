@@ -46,6 +46,9 @@ def editing(pid, action="update"):
 @authenticated
 def options():
     """Provide filter and editor choices for authorized publication types."""
+    if request.args.get("scope") == "hierarchy":
+        from ..services.publications.catalog import hierarchy_options
+        return hierarchy_options()
     result = {}
     catalog = request.args.get("scope") == "catalog"
     if catalog and can_list_users(current_user):
@@ -83,10 +86,15 @@ def index():
 def create():
     data = request.get_json()
     kind = data["type"]
-    details.require(kind, "create")
+    if kind == "page" and data.get("parent_id") is not None:
+        details.lock_hierarchy()
+        details.require(details.scope(data["parent_id"]), "create")
+    else:
+        details.require(kind, "create")
     with db.session.no_autoflush:
         detail = details.MODELS[kind](publication=Publication(author_id=current_user.id, editor_id=current_user.id))
         details.apply(detail, data["details"])
+        catalog.assign(detail, data)
         db.session.add(detail)
         versions.save(detail, data["translation"])
     db.session.commit()
@@ -102,13 +110,16 @@ def read(pid):
 @editor.patch("/publications/<int:pid>")
 @authenticated
 def update(pid):
-    detail = editing(pid)
     data = request.get_json()
+    if "parent_id" in data:
+        details.lock_hierarchy(changing=True)
+    detail = editing(pid)
     if detail.__tablename__ != data["type"]:
         raise BadRequest("Publication type cannot change")
     versions.check_version(detail.publication, data)
     with db.session.no_autoflush:
         details.apply(detail, data["details"])
+        catalog.assign(detail, data)
     detail.publication.version += 1
     workflow.touch(detail.publication)
     db.session.commit()
@@ -118,9 +129,12 @@ def update(pid):
 @editor.delete("/publications/<int:pid>")
 @authenticated
 def delete(pid):
+    details.lock_hierarchy(changing=True)
     pub = details.lookup(pid, "delete", lock=True).publication
     if pub.status == "published":
         raise Conflict("Withdraw all languages first")
+    db.session.execute(db.update(Publication).where(Publication.parent_id == pid)
+                       .values(parent_id=None, updated_at=Publication.updated_at))
     db.session.delete(pub)
     db.session.commit()
     return "", 204

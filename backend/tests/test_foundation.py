@@ -95,7 +95,6 @@ def test_settings(editor):
             "cooperation": "Das Lateinamerikareferat von Mission EineWelt in Neuendettelsau koordiniert die Partnerschaft. Daneben arbeiten einzelne Dekanate und Gemeinden direkt zusammen.",
             "revista_title": "Revista Informativa",
             "revista_text": "Zweimal im Jahr berichten Geförderte über ihre Ausbildung. Das Heft enthält außerdem Beiträge aus Zentralamerika, Einblicke in die Partnerkirchen, Buchhinweise und Informationen zu den Finanzen der Stiftung.",
-            "supplements": [{"issue": 32, "path": "/de/revista/revista-ab-2020/revista-juni-2026/dokumentation"}],
             "downloads_path": "/de/download"
         }
     }
@@ -114,9 +113,8 @@ def test_settings(editor):
         assert not public_media(ident)
     assert editor.get("/api/media?pdf=true&q=report").json["items"][0]["id"] == ident
     site = dict(values["site_settings"], version=1)
-    more = dict(site, supplements=site["supplements"] + [{"issue": 33, "path": f"/media/{ident}"}])
+    more = dict(site, downloads_path=f"/media/{ident}")
     assert editor.put("/api/site-settings", json=more).status_code == 200
-    assert len(editor.get("/api/public/foundation").json["site_settings"]["supplements"]) == 2
     with editor.application.app_context():
         assert public_media(ident)
     assert editor.put("/api/site-settings", json=dict(site, version=2)).status_code == 200
